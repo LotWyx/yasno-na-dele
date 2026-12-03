@@ -1,0 +1,138 @@
+@import '@fontsource-variable/golos-text';
+@import 'tailwindcss';
+
+/*
+ * Дизайн-система «Ясно на деле».
+ * Принцип: сплошная рамка — зафиксировано (версия), пунктир — можно менять (черновик).
+ * Цвет никогда не единственный носитель смысла: у каждого статуса есть текст и значок.
+ */
+@theme {
+  --font-sans: 'Golos Text Variable', 'Golos Text', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Нейтральные: прохладный серо-зелёный, без «тёплой бумаги» */
+  --color-canvas: #eff3f0;
+  --color-paper: #ffffff;
+  --color-sunken: #f6f8f6;
+  --color-ink: #132a22;
+  --color-ink-soft: #3d5148;
+  --color-ink-muted: #5a6c64;
+  --color-line: #d5ddd8;
+  --color-line-strong: #a9b8b0;
+
+  /* Основной — глубокий зелёный */
+  --color-brand: #145a41;
+  --color-brand-strong: #0c4331;
+  --color-brand-tint: #e3efe8;
+  --color-brand-tint-strong: #c7dfd1;
+
+  /* Предупреждение — приглушённый жёлтый */
+  --color-amber-ink: #6e4b0c;
+  --color-amber-tint: #fbf1d9;
+  --color-amber-line: #e3c886;
+
+  /* Ошибка — мягкий красный */
+  --color-red-ink: #973128;
+  --color-red-tint: #fbeae6;
+  --color-red-line: #e9b8ae;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 1.2;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.012em;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Видимый фокус для клавиатуры — на всех интерактивных элементах */
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: var(--color-brand-tint-strong);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Рельс шагов: последовательность действий — главный визуальный мотив.
+     --rail-x — центр кружка с номером, --rail-dot — его размер. */
+  .step-rail > li {
+    position: relative;
+  }
+  .step-rail > li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--rail-x, 1rem) - 1px);
+    top: calc(var(--rail-dot, 2rem) + 6px);
+    bottom: 6px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--color-line);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes step-flash {
+  from {
+    background-color: var(--color-brand-tint);
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
