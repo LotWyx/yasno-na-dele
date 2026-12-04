@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { createDraftStep, insertStepsAt, isDraftBlank, moveStep, parseStepLines, removeStep, updateStepText, createEmptyDraft } from './draft'
+import {
+  appendStepLines,
+  createDraftStep,
+  createEmptyDraft,
+  insertStepsAt,
+  isDraftBlank,
+  isOnlyBlankStep,
+  moveStep,
+  parseStepLines,
+  removeStep,
+  roomForStepList,
+  sameDraftContent,
+  updateStepText,
+} from './draft'
 
 const steps = ['А', 'Б', 'В'].map((text) => createDraftStep(text))
 
@@ -43,5 +56,52 @@ describe('операции над шагами', () => {
     const draft = createEmptyDraft(crypto.randomUUID(), new Date().toISOString())
     expect(isDraftBlank(draft)).toBe(true)
     expect(isDraftBlank({ ...draft, title: ' Суп ' })).toBe(false)
+  })
+})
+
+describe('вставка списка шагов (S1-06)', () => {
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => `Шаг ${i + 1}`)
+  const MAX = 30
+
+  it.each([
+    [29, true],
+    [30, true],
+    [31, false],
+  ])('пустая заготовка + %i строк: вставка %s', (count, allowed) => {
+    const blank = [createDraftStep('')]
+    expect(roomForStepList(blank, MAX)).toBe(30)
+    const result = appendStepLines(blank, lines(count), MAX)
+    if (allowed) {
+      expect(result).toHaveLength(count)
+      expect(result?.[0]?.text).toBe('Шаг 1')
+    } else {
+      expect(result).toBeNull()
+    }
+  })
+
+  it.each([
+    [29, true],
+    [30, false],
+  ])('один заполненный шаг + %i строк: вставка %s', (count, allowed) => {
+    const filled = [createDraftStep('Возьмите миску.')]
+    // Заполненный шаг не заменяется, поэтому места на один меньше.
+    expect(roomForStepList(filled, MAX)).toBe(29)
+    const result = appendStepLines(filled, lines(count), MAX)
+    if (allowed) expect(result?.map((s) => s.text).slice(0, 2)).toEqual(['Возьмите миску.', 'Шаг 1'])
+    else expect(result).toBeNull()
+  })
+
+  it('пустой шаг среди нескольких не заменяется', () => {
+    const steps = [createDraftStep('Возьмите миску.'), createDraftStep('')]
+    expect(isOnlyBlankStep(steps)).toBe(false)
+    expect(appendStepLines(steps, ['Новый'], MAX)?.map((s) => s.text)).toEqual(['Возьмите миску.', '', 'Новый'])
+  })
+
+  it('сравнивает содержимое черновиков без служебных полей', () => {
+    const a = [createDraftStep('Раз'), createDraftStep('Два')]
+    const base = { title: 'Т', description: '', steps: a }
+    expect(sameDraftContent(base, { ...base, steps: a.map((s) => ({ ...s })) })).toBe(true)
+    expect(sameDraftContent(base, { ...base, title: 'Т2' })).toBe(false)
+    expect(sameDraftContent(base, { ...base, steps: [...a].reverse() })).toBe(false)
   })
 })

@@ -1,10 +1,10 @@
-import { cx } from '../../components/ui/cx'
+import { Badge } from '../../components/ui/Badge'
 import type { StepDiff } from '../../domain/diff'
 import type { Step } from '../../domain/types'
 
 /**
- * Шаги опубликованной версии на «рельсе».
- * Если передан diff, изменённые и новые шаги помечены словами, а не только цветом.
+ * Шаги опубликованной версии как документ: номера стоят на оси шагов, текст — крупно.
+ * Изменённые и новые шаги отмечены кобальтом на оси и словами, а не только цветом.
  */
 export function StepList({
   steps,
@@ -16,24 +16,24 @@ export function StepList({
   showPrevious?: boolean
 }) {
   return (
-    <ol className="step-rail grid [--rail-dot:2rem] [--rail-x:1rem]">
+    <ol className="step-rail grid">
       {steps.map((step, index) => {
         const previous = diff?.changed.get(step.stepId)
         const isNew = diff?.added.has(step.stepId) ?? false
         const marked = previous !== undefined || isNew
         return (
-          <li key={step.stepId} className="flex gap-4 pb-5 last:pb-0">
-            <span
-              aria-hidden="true"
-              className={cx(
-                'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
-                marked ? 'bg-brand text-white' : 'border-2 border-line bg-paper text-ink-soft',
-              )}
-            >
+          <li
+            key={step.stepId}
+            data-step-number={index + 1}
+            data-tour="version-step"
+            data-step-id={step.stepId}
+            className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-[2.75rem_minmax(0,1fr)] sm:gap-x-4 sm:py-4"
+          >
+            <span aria-hidden="true" className="margin-number mt-0.5 sm:mt-1" data-mark={marked ? 'change' : undefined}>
               {index + 1}
             </span>
-            <div className="grid min-w-0 gap-1.5 pt-1">
-              <p className="text-lg leading-snug break-words text-ink">
+            <div className="grid min-w-0 gap-2">
+              <p className="text-lg leading-snug wrap-anywhere text-ink sm:text-xl sm:leading-snug">
                 <span className="sr-only">Шаг {index + 1}. </span>
                 {step.text}
               </p>
@@ -42,8 +42,8 @@ export function StepList({
                 <>
                   <ChangeTag>Формулировка изменена</ChangeTag>
                   {showPrevious && (
-                    <p className="border-l-2 border-line-strong pl-3 text-sm text-ink-muted">
-                      <span className="font-medium text-ink-soft">Было: </span>
+                    <p className="text-sm text-ink-muted wrap-anywhere">
+                      <span className="font-semibold text-ink-soft">Было: </span>
                       <del className="decoration-ink-muted/60">{previous}</del>
                     </p>
                   )}
@@ -57,15 +57,6 @@ export function StepList({
   )
 }
 
-export function ChangeTag({ children, tone = 'brand' }: { children: string; tone?: 'brand' | 'muted' }) {
-  return (
-    <span
-      className={cx(
-        'w-fit rounded-sm px-1.5 py-0.5 text-xs font-medium',
-        tone === 'brand' ? 'bg-brand-tint text-brand-strong' : 'bg-sunken text-ink-muted',
-      )}
-    >
-      {children}
-    </span>
-  )
+export function ChangeTag({ children }: { children: string }) {
+  return <Badge tone="brand">{children}</Badge>
 }

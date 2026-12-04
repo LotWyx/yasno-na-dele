@@ -74,15 +74,14 @@ export function StepEditorRow({
     )
   }
 
+  const changed = isNew || previousText !== undefined
+  /* Кнопки порядка и удаления не шумят: при точном указателе (мышь) они проявляются при наведении
+     или фокусе внутри строки; на сенсорных экранах видны всегда. */
+  const quietActions = '[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+
   return (
-    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 pb-3 sm:grid-cols-[2rem_minmax(0,1fr)_auto] sm:gap-y-1 sm:pb-4">
-      <span
-        aria-hidden="true"
-        className={cx(
-          'mt-1.5 flex size-8 items-center justify-center rounded-full border-2 border-dashed bg-paper text-sm font-semibold tabular-nums',
-          isNew || previousText !== undefined ? 'border-brand text-brand' : 'border-line-strong text-ink-soft',
-        )}
-      >
+    <li className="group grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2 rounded-[var(--radius-lg)] px-2 py-1.5 transition-colors hover:bg-canvas sm:grid-cols-[2.5rem_minmax(0,1fr)_auto] sm:gap-x-3 sm:px-3">
+      <span aria-hidden="true" className="margin-number mt-2.5 justify-self-center" data-mark={changed}>
         {number}
       </span>
 
@@ -97,7 +96,7 @@ export function StepEditorRow({
           onChange={(e) => handlers.onChange(step.stepId, e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          className="text-[1.0625rem]"
+          className="text-[1.0625rem] leading-snug"
         />
         {(error || tooLong) && (
           <p id={errorId} className="text-sm font-medium text-red-ink">
@@ -106,14 +105,21 @@ export function StepEditorRow({
         )}
         {isNew && baseNumber !== null && <ChangeTag>Новый шаг</ChangeTag>}
         {previousText !== undefined && (
-          <p className="text-sm text-ink-muted">
-            <ChangeTag>Изменён</ChangeTag>{' '}
-            <span className="font-medium text-ink-soft">В версии {baseNumber}:</span> {previousText}
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-muted">
+            <ChangeTag>Изменён</ChangeTag>
+            <span className="min-w-0 wrap-anywhere">
+              <span className="font-semibold text-ink-soft">В версии {baseNumber}:</span> {previousText}
+            </span>
           </p>
         )}
       </div>
 
-      <div className="col-start-2 -mr-2 flex justify-end sm:col-start-3 sm:row-start-1 sm:mr-0 sm:gap-0.5 sm:self-start">
+      <div
+        className={cx(
+          'col-start-2 -mr-1.5 flex justify-end transition-opacity duration-150 sm:col-start-3 sm:row-start-1 sm:mr-0 sm:self-start',
+          quietActions,
+        )}
+      >
         <IconButton
           label={`Переместить шаг ${number} выше`}
           disabled={index === 0}

@@ -29,7 +29,7 @@ async function stepTexts(page: Page) {
 
 test('создание, перестановка, сохранение и публикация версий', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Начните с первой инструкции' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Проверяйте инструкции на деле/ })).toBeVisible()
   await shot(page, '01-empty-library')
 
   // Создание инструкции
@@ -121,7 +121,9 @@ test('создание, перестановка, сохранение и пуб
   await shot(page, '07-version-2-diff')
 
   await page.getByRole('link', { name: /Версия 1/ }).click()
-  await expect(page.getByText('Добавьте дольку лимона.', { exact: true })).toBeVisible()
+  // Дожидаемся страницы версии 1, иначе текст «Было: …» версии 2 даёт ложное совпадение.
+  await expect(page.getByRole('heading', { level: 2, name: 'Версия 1' })).toBeVisible()
+  await expect(page.getByText('Шаг 5. Добавьте дольку лимона.', { exact: true })).toBeVisible()
   await expect(page.getByText('Добавьте одну тонкую дольку лимона.')).toHaveCount(0)
 
   // Библиотека показывает обе версии
@@ -140,7 +142,7 @@ test('пример загружается с пометкой и удаляет�
   await page.goto('/#/')
   await page.getByRole('button', { name: 'Удалить пример' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Удалить пример' }).click()
-  await expect(page.getByRole('heading', { name: 'Начните с первой инструкции' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Проверяйте инструкции на деле/ })).toBeVisible()
 })
 
 test('клавиатура: переход по ссылкам с видимым фокусом', async ({ page }) => {

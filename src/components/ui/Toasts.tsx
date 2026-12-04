@@ -1,32 +1,36 @@
-import { useToasts } from '../../stores/toastStore'
+import { useEffect } from 'react'
+import { holdToasts, useToasts } from '../../stores/toastStore'
 import { cx } from './cx'
 import { IconAlert, IconCheck, IconClose, IconInfo } from './icons'
 
-/** Короткие сообщения о результате действия. Озвучиваются через aria-live. */
-export function Toasts() {
+/**
+ * Короткие сообщения о результате действия — всегда в потоке страницы, под шапкой, а не поверх неё:
+ * плавающий слой закрывал предпросмотр, заметки, кнопки карточек и поля редактора (S3-07).
+ * Озвучиваются через aria-live. Исчезают сами; в испытании (`hold`) — только по кнопке «Закрыть»,
+ * чтобы содержимое не прыгало под пальцем во время отметок.
+ */
+export function InlineToasts({ className, hold = false }: { className?: string; hold?: boolean }) {
   const { toasts, dismiss } = useToasts()
+  useEffect(() => (hold ? holdToasts() : undefined), [hold])
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="no-print pointer-events-none fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:items-end"
-    >
+    <div role="status" aria-live="polite" className={cx('grid gap-2 empty:hidden', className)}>
       {toasts.map((t) => (
         <div
           key={t.id}
+          data-toast
           className={cx(
-            'pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md border py-2 pr-2 pl-3.5 text-sm shadow-[0_10px_30px_-10px_rgb(19_42_34/0.35)] motion-safe:animate-[toast-in_180ms_ease-out]',
-            t.tone === 'error' ? 'border-red-line bg-red-tint text-red-ink' : 'border-ink bg-ink text-white',
+            'flex items-center gap-3 rounded-[var(--radius-lg)] border py-1 pr-1 pl-4 text-sm font-medium motion-safe:animate-[rise-in_180ms_var(--ease-out)]',
+            t.tone === 'error' ? 'border-red-line bg-red-tint text-red-ink' : 'border-brand-tint-strong bg-brand-tint text-brand-strong',
           )}
         >
           <span className="shrink-0">
             {t.tone === 'error' ? <IconAlert size={18} /> : t.tone === 'success' ? <IconCheck size={18} /> : <IconInfo size={18} />}
           </span>
-          <p className="flex-1 py-1.5">{t.message}</p>
+          <p className="min-w-0 flex-1 py-1.5 wrap-anywhere">{t.message}</p>
           {t.action && (
             <button
               type="button"
-              className="min-h-11 rounded-sm px-3 font-semibold underline-offset-4 hover:underline"
+              className="min-h-11 shrink-0 rounded-[var(--radius-sm)] px-3 font-semibold underline-offset-4 hover:underline"
               onClick={() => {
                 t.action?.run()
                 dismiss(t.id)
@@ -38,7 +42,7 @@ export function Toasts() {
           <button
             type="button"
             aria-label="Закрыть сообщение"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm opacity-80 hover:opacity-100"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] opacity-75 hover:opacity-100"
             onClick={() => dismiss(t.id)}
           >
             <IconClose size={16} />

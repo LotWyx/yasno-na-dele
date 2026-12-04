@@ -27,14 +27,21 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
+  const destructive = confirmVariant === 'danger'
 
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // Необратимое действие не должно подтверждаться случайным Enter: фокус — на «Отмене».
+      ;(destructive ? cancelRef : confirmRef).current?.focus()
+    }
     if (!open && dialog.open) dialog.close()
-  }, [open])
+  }, [open, destructive])
 
   return (
     <dialog
@@ -48,18 +55,18 @@ export function ConfirmDialog({
         // Нажатие на затемнённый фон закрывает диалог.
         if (event.target === ref.current && !busy) onCancel()
       }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-line bg-paper p-0 text-ink shadow-[0_24px_60px_-12px_rgb(19_42_34/0.35)] backdrop:bg-ink/40"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-[var(--radius-surface)] border border-line bg-paper p-0 text-ink shadow-[var(--shadow-float)] backdrop:bg-ink/40 open:motion-safe:animate-[pop-in_180ms_var(--ease-out)]"
     >
-      <div className="grid gap-4 p-6">
-        <h2 id={titleId} className="text-xl font-semibold">
+      <div className="grid gap-3 p-5 sm:p-6">
+        <h2 id={titleId} className="text-lg font-semibold wrap-anywhere">
           {title}
         </h2>
-        <div className="grid gap-3 text-ink-soft">{children}</div>
-        <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button onClick={onCancel} disabled={busy}>
+        <div className="grid gap-3 text-ink-soft wrap-anywhere">{children}</div>
+        <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button ref={cancelRef} onClick={onCancel} disabled={busy}>
             Отмена
           </Button>
-          <Button variant={confirmVariant} onClick={onConfirm} disabled={busy} autoFocus>
+          <Button ref={confirmRef} variant={confirmVariant} onClick={onConfirm} disabled={busy}>
             {confirmLabel}
           </Button>
         </div>

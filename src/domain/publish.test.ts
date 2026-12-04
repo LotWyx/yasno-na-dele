@@ -14,6 +14,7 @@ function makeDraft(texts: string[], title = 'Бутерброд'): Draft {
     description: '',
     steps: texts.map((text) => createDraftStep(text)),
     baseVersionId: null,
+    revision: 0,
     updatedAt: now,
   }
 }

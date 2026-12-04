@@ -2,8 +2,10 @@ import { useId, useLayoutEffect, useRef, type ReactNode, type Ref, type Textarea
 import { cx } from './cx'
 
 const control =
-  'block w-full rounded-md border bg-paper px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted/80 ' +
-  'transition-colors duration-150 hover:border-ink-muted focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0'
+  'block w-full rounded-[var(--radius-md)] border bg-paper px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted ' +
+  'transition-[border-color,box-shadow] duration-150 hover:border-ink-muted ' +
+  'focus-visible:border-brand focus-visible:shadow-[0_0_0_3px_var(--color-brand-tint-strong)] focus-visible:outline-2 focus-visible:outline-offset-0 ' +
+  'disabled:cursor-not-allowed disabled:bg-sunken'
 
 type FieldShellProps = {
   label: string
@@ -24,7 +26,7 @@ export function FieldShell({ label, hint, error, optional, counter, children }: 
   return (
     <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={inputId} className="font-medium text-ink">
+        <label htmlFor={inputId} className="font-semibold text-ink">
           {label}
           {optional && <span className="ml-1.5 font-normal text-ink-muted">— необязательно</span>}
         </label>
@@ -81,9 +83,22 @@ export function AutoTextArea({
   useLayoutEffect(() => {
     const node = local.current
     if (!node) return
-    node.style.height = 'auto'
-    node.style.height = `${node.scrollHeight + 2}px`
+    fitHeight(node)
   }, [value])
+  // Высота зависит и от ширины: пересчитываем при смене размера окна и после загрузки шрифта.
+  useLayoutEffect(() => {
+    const node = local.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    let width = node.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (node.clientWidth === width) return
+      width = node.clientWidth
+      fitHeight(node)
+    })
+    observer.observe(node)
+    void document.fonts?.ready.then(() => fitHeight(node))
+    return () => observer.disconnect()
+  }, [])
   return (
     <textarea
       ref={(node) => {
@@ -97,4 +112,9 @@ export function AutoTextArea({
       {...props}
     />
   )
+}
+
+function fitHeight(node: HTMLTextAreaElement) {
+  node.style.height = 'auto'
+  node.style.height = `${node.scrollHeight + 2}px`
 }

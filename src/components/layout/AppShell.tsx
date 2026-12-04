@@ -1,143 +1,167 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { paths, type Route } from '../../app/router'
+import { useTour } from '../../features/onboarding/tourStore'
 import { useCreateInstruction } from '../../features/instructions/useCreateInstruction'
+import { useLibrary } from '../../stores/libraryStore'
+import { useToasts } from '../../stores/toastStore'
+import { buttonClass } from '../ui/buttonStyles'
 import { cx } from '../ui/cx'
-import { IconInfo, IconLibrary, IconPlus } from '../ui/icons'
-import { Logo } from './Logo'
+import { IconDevice, IconPlus, IconUpload } from '../ui/icons'
+import { InlineToasts } from '../ui/Toasts'
+import { useAppChromeRequested } from './chrome'
+import { LogoMark } from './Logo'
 
-type Section = 'library' | 'about' | null
+type Section = 'library' | 'about' | 'import' | null
 
 function sectionOf(route: Route): Section {
   if (route.name === 'about') return 'about'
-  if (route.name === 'library' || route.name === 'instruction' || route.name === 'editor') return 'library'
-  return null
+  if (route.name === 'import') return 'import'
+  if (route.name === 'not-found') return null
+  return 'library'
 }
 
+// Знакомство нужно только пока оно идёт — его код грузится по требованию.
+const SpotlightTour = lazy(() =>
+  import('../../features/onboarding/SpotlightTour').then((m) => ({ default: m.SpotlightTour })),
+)
+
 /**
- * Каркас: на широком экране — боковая панель, на смартфоне — верхняя строка
- * и нижняя навигация. Редактор на смартфоне прячет нижнюю навигацию,
- * чтобы освободить место для собственной панели действий.
+ * Каркас. Глобальных разделов три: «Инструкции» (вся работа с конкретной инструкцией — внутри неё,
+ * во вкладках), «Как это работает» и «Загрузить файл». Создать инструкцию можно с любого экрана.
+ * Испытание — режим сосредоточения: вместо общей строки у него своя, с выходом и прогрессом.
+ *
+ * Уведомления — в потоке под шапкой и не лежат поверх рабочего содержимого. Знакомство — модальный
+ * spotlight-слой поверх страницы: он намеренно затемняет всё, кроме объясняемого элемента.
  */
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const section = sectionOf(route)
   const { create, busy } = useCreateInstruction()
-  const hideMobileNav = route.name === 'editor'
+  const chromeRequested = useAppChromeRequested()
+  // Итоги завершённого испытания — обычный экран: решаем по данным сразу, без мигания общей навигации
+  // (и без потери фокуса на панели знакомства, пока страница испытания загружается).
+  const trialFinished = useLibrary(
+    (s) => route.name === 'trial' && s.snapshot?.sessions.some((x) => x.id === route.id && x.status === 'finished') === true,
+  )
+  const immersive = route.name === 'trial' && !chromeRequested && !trialFinished
+  const hasToasts = useToasts((s) => s.toasts.length > 0)
+  const touring = useTour((s) => s.status === 'active')
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15.5rem_minmax(0,1fr)]">
+    // Нижний отступ равен высоте закреплённой панели экрана (если она есть) — конец страницы не прячется под ней.
+    <div className="flex min-h-dvh flex-col pb-[var(--bottom-bar,0px)]">
       <a
         href="#main"
         onClick={(event) => {
           event.preventDefault()
           document.getElementById('main')?.focus()
         }}
-        className="sr-only z-50 rounded-md bg-ink px-4 py-3 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-[var(--radius-md)] bg-ink px-4 py-3 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Перейти к содержимому
       </a>
 
-      {/* Боковая панель */}
-      <aside className="no-print hidden border-r border-line md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:gap-8 md:px-4 md:py-6">
-        <a href={paths.library()} className="rounded-md px-2 py-1" aria-label="Ясно на деле — к библиотеке инструкций">
-          <Logo />
-        </a>
-        <nav aria-label="Основная навигация" className="grid gap-1">
-          <SideLink href={paths.library()} active={section === 'library'} icon={<IconLibrary />}>
-            Инструкции
-          </SideLink>
-          <button
-            type="button"
-            onClick={create}
-            disabled={busy}
-            className="flex min-h-11 items-center gap-3 rounded-md px-3 text-left text-ink-soft transition-colors hover:bg-paper hover:text-ink"
-          >
-            <IconPlus />
-            Новая инструкция
-          </button>
-          <SideLink href={paths.about()} active={section === 'about'} icon={<IconInfo />}>
-            О методе
-          </SideLink>
-        </nav>
-        <div className="mt-auto grid gap-2 border-t border-line pt-5 text-sm text-ink-muted">
-          <p>
-            <strong className="font-medium text-ink-soft">Данные хранятся только в этом браузере.</strong> Без
-            аккаунта и сервера. Очистка данных сайта удалит записи.
-          </p>
-          <p>Не записывайте имена, диагнозы и другие личные сведения участников.</p>
-        </div>
-      </aside>
+      {!immersive && (
+        <header className="no-print bg-graphite text-white [&_:focus-visible]:outline-brand-on-dark">
+          <div className="mx-auto flex min-h-14 w-full max-w-[76rem] flex-wrap items-center gap-1 px-3 sm:gap-2 sm:px-6 md:min-h-15 lg:px-10">
+            <a
+              href={paths.library()}
+              className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-[var(--radius-md)] px-0.5 sm:px-1"
+              aria-label="Ясно на деле — к инструкциям"
+            >
+              <LogoMark size={30} />
+              <span className="hidden text-[1.0625rem] font-semibold tracking-[-0.015em] text-white lg:inline">Ясно на деле</span>
+            </a>
+            <span aria-hidden="true" className="mx-1.5 hidden h-5 w-px bg-white/15 sm:block md:mx-3" />
+            <nav aria-label="Основная навигация" className="flex min-w-0 flex-wrap items-stretch gap-0.5 self-stretch">
+              <TopLink href={paths.library()} active={section === 'library'}>
+                Инструкции
+              </TopLink>
+              <TopLink href={paths.about()} active={section === 'about'}>
+                Как это работает
+              </TopLink>
+              <TopLink href={paths.importData()} active={section === 'import'} className="hidden lg:flex">
+                <IconUpload size={17} className="shrink-0" />
+                Загрузить файл
+              </TopLink>
+            </nav>
+            <div className="ml-auto hidden items-center md:flex">
+              <button
+                type="button"
+                onClick={create}
+                disabled={busy}
+                className={buttonClass('primary', 'md')}
+                data-tour="create-instruction"
+              >
+                <IconPlus size={18} />
+                <span>Новая инструкция</span>
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
 
-      {/* Верхняя строка на смартфоне */}
-      <header className="no-print sticky top-0 z-30 flex h-14 items-center border-b border-line bg-canvas/95 px-4 backdrop-blur md:hidden">
-        <a href={paths.library()} className="rounded-md" aria-label="Ясно на деле — к библиотеке инструкций">
-          <Logo />
-        </a>
-      </header>
-
-      <main
-        id="main"
-        tabIndex={-1}
-        className={cx('min-w-0 outline-none', hideMobileNav ? 'pb-28 md:pb-0' : 'pb-24 md:pb-0')}
-      >
+      <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        {!immersive && hasToasts && (
+          <div className="no-print mx-auto w-full max-w-[76rem] px-4 pt-4 sm:px-6 lg:px-10">
+            {/* В редакторе сообщение с «Вернуть» не исчезает само, пока его не закроют. */}
+            <InlineToasts hold={route.name === 'editor'} className="max-w-[60rem]" />
+          </div>
+        )}
         {children}
       </main>
 
-      {/* Нижняя навигация на смартфоне */}
-      {!hideMobileNav && (
-        <nav
-          aria-label="Основная навигация"
-          className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] md:hidden"
-        >
-          <BottomLink href={paths.library()} active={section === 'library'} icon={<IconLibrary />}>
-            Инструкции
-          </BottomLink>
-          <button
-            type="button"
-            onClick={create}
-            disabled={busy}
-            className="flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium text-ink-soft"
-          >
-            <span className="flex size-8 items-center justify-center rounded-full bg-brand text-white">
-              <IconPlus size={18} />
-            </span>
-            Новая
-          </button>
-          <BottomLink href={paths.about()} active={section === 'about'} icon={<IconInfo />}>
-            О методе
-          </BottomLink>
-        </nav>
+      {!immersive && (
+        // Обычный блок в конце страницы, не закреплён: рабочее содержимое не перекрывает.
+        <footer className="no-print border-t border-line bg-paper">
+          <div className="mx-auto flex w-full max-w-[76rem] flex-col items-center gap-x-3 gap-y-0.5 px-4 py-5 text-center text-[0.8125rem] text-ink-muted sm:flex-row sm:justify-center sm:px-6 lg:px-10">
+            <p className="flex items-center gap-1.5 font-medium text-ink-soft">
+              <IconDevice size={15} className="shrink-0" />
+              Данные хранятся только в этом браузере
+            </p>
+            <p>
+              Очистка данных сайта их удалит.{' '}
+              <a href={paths.about()} className="font-semibold text-ink-soft underline underline-offset-2 hover:text-ink">
+                Подробнее
+              </a>
+            </p>
+          </div>
+        </footer>
+      )}
+
+      {/* На экранах со своей нижней панелью (редактор, испытание) знакомство ждёт возвращения. */}
+      {touring && !immersive && route.name !== 'editor' && (
+        <Suspense fallback={null}>
+          <SpotlightTour />
+        </Suspense>
       )}
     </div>
   )
 }
 
-function SideLink({ href, active, icon, children }: { href: string; active: boolean; icon: ReactNode; children: ReactNode }) {
+/** Пункт верхней навигации: текущий раздел отмечен линией снизу и цветом текста, а не только цветом. */
+function TopLink({
+  href,
+  active,
+  children,
+  className,
+}: {
+  href: string
+  active: boolean
+  children: ReactNode
+  className?: string
+}) {
   return (
     <a
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cx(
-        'flex min-h-11 items-center gap-3 rounded-md px-3 transition-colors',
-        active ? 'bg-paper font-medium text-ink shadow-[inset_3px_0_0_var(--color-brand)]' : 'text-ink-soft hover:bg-paper hover:text-ink',
+        'relative flex min-h-11 items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 text-[0.9375rem] font-semibold whitespace-nowrap transition-colors min-[360px]:px-2 sm:px-3',
+        'after:absolute after:inset-x-1.5 min-[360px]:after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:content-[""] sm:after:inset-x-3',
+        // Графитовая полоса: текущий раздел — белый текст и кобальтовая линия, остальные — приглушены.
+        active ? 'text-white after:bg-brand-on-dark' : 'text-white/70 after:bg-transparent hover:bg-white/8 hover:text-white',
+        className,
       )}
     >
-      {icon}
-      {children}
-    </a>
-  )
-}
-
-function BottomLink({ href, active, icon, children }: { href: string; active: boolean; icon: ReactNode; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      aria-current={active ? 'page' : undefined}
-      className={cx(
-        'flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium',
-        active ? 'text-brand' : 'text-ink-soft',
-      )}
-    >
-      <span className={cx('flex h-8 w-14 items-center justify-center rounded-full', active && 'bg-brand-tint')}>{icon}</span>
       {children}
     </a>
   )

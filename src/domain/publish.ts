@@ -1,6 +1,6 @@
 import { computeVersionChecksum } from './checksum'
 import { diffContent } from './diff'
-import { normalizeText } from './draft'
+import { duplicateStepPositions, normalizeText } from './draft'
 import { createId } from './ids'
 import { LIMITS, instructionVersionSchema, type Draft, type InstructionVersion } from './types'
 
@@ -13,6 +13,7 @@ export type PublishProblem = {
     | 'too-many-steps'
     | 'step-empty'
     | 'step-too-long'
+    | 'duplicate-step-id'
     | 'no-changes'
   message: string
   /** Поле, к которому относится проблема — чтобы перевести на него фокус. */
@@ -61,6 +62,17 @@ export function validateDraftForPublish(
       })
     }
   })
+
+  // Повреждённый черновик (импорт, правка базы): два шага с одним идентификатором дали бы версию,
+  // по которой нельзя провести испытание. Публикация отклоняется, черновик остаётся.
+  const repeated = duplicateStepPositions(draft.steps)
+  if (repeated.length > 0) {
+    problems.push({
+      code: 'duplicate-step-id',
+      message: `У шагов ${repeated.map((i) => i + 1).join(', ')} тот же внутренний идентификатор, что и у шага выше: черновик повреждён. Разделите повторяющиеся шаги и опубликуйте снова.`,
+      target: { kind: 'steps' },
+    })
+  }
 
   if (draft.steps.length < LIMITS.stepsMin) {
     problems.push({

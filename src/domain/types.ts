@@ -64,6 +64,12 @@ export const draftSchema = z.object({
   steps: z.array(draftStepSchema).max(LIMITS.stepsMax * 2),
   /** Версия, от которой начат черновик; `null` — первая версия. */
   baseVersionId: id.nullable(),
+  /**
+   * Номер сохранённой ревизии черновика. Растёт с каждой записью в базу.
+   * Сохранение сверяет его с базой: так правки из другой вкладки не перезаписываются молча.
+   * У записей, созданных до появления поля, считается 0.
+   */
+  revision: z.number().int().min(0).default(0),
   updatedAt: isoDate,
 })
 export type Draft = z.infer<typeof draftSchema>

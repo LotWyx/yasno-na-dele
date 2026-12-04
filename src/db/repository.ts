@@ -1,5 +1,5 @@
 import { isVersionIntact } from '../domain/checksum'
-import { createEmptyDraft, draftFromVersion, isDraftBlank, normalizeText } from '../domain/draft'
+import { createEmptyDraft, draftFromVersion, isDraftBlank, normalizeText, sameDraftContent } from '../domain/draft'
 import { createId, nowIso } from '../domain/ids'
 import { buildVersion, deepFreeze } from '../domain/publish'
 import {
@@ -12,6 +12,8 @@ import {
   type InstructionVersion,
   type Origin,
 } from '../domain/types'
+import { issueSchema, type Issue } from '../domain/issues'
+import { trialSessionSchema, validateTrialRecord, type TrialSession } from '../domain/trial'
 import type { YasnoDatabase } from './database'
 
 export type LibrarySnapshot = {
@@ -19,6 +21,15 @@ export type LibrarySnapshot = {
   /** Версии, отсортированные по инструкции и номеру. Заморожены. */
   versions: ReadonlyArray<Readonly<InstructionVersion>>
   drafts: Draft[]
+  /** Испытания, от новых к старым. */
+  sessions: TrialSession[]
+  /**
+   * Испытания, не прошедшие единую проверку целостности (`validateTrialRecord`): их нельзя
+   * продолжать и учитывать в замечаниях и сравнении. Записи не удаляются.
+   */
+  corruptSessionIds: Set<string>
+  /** Задачи редактору. */
+  issues: Issue[]
   /** id версий, у которых контрольная сумма не совпала с содержимым. */
   tamperedVersionIds: Set<string>
   /** Записи, которые не прошли проверку схемы и не показаны. */
@@ -32,6 +43,41 @@ export class StaleDraftError extends Error {
   }
 }
 
+export type DraftConflictReason =
+  /** Черновик сохранили в другой вкладке после того, как здесь начали правки. */
+  | 'changed'
+  /** Черновика больше нет: его опубликовали или удалили в другой вкладке. */
+  | 'draft-gone'
+  /** Инструкцию удалили в другой вкладке. */
+  | 'instruction-gone'
+
+export class DraftConflictError extends Error {
+  readonly reason: DraftConflictReason
+  /** Черновик в базе на момент конфликта (для reason = 'changed'). */
+  readonly stored: Draft | null
+
+  constructor(reason: DraftConflictReason, stored: Draft | null) {
+    super(
+      reason === 'changed'
+        ? 'Черновик изменён в другой вкладке.'
+        : reason === 'draft-gone'
+          ? 'Черновик опубликован или удалён в другой вкладке.'
+          : 'Инструкция удалена в другой вкладке.',
+    )
+    this.name = 'DraftConflictError'
+    this.reason = reason
+    this.stored = stored
+  }
+}
+
+/** Содержимое для публикации не совпадает с сохранённым черновиком. */
+export class DraftNotSavedError extends Error {
+  constructor() {
+    super('Последние правки не сохранены. Публикация отменена, текст на экране не изменился.')
+    this.name = 'DraftNotSavedError'
+  }
+}
+
 export class NotFoundError extends Error {
   constructor(what: string) {
     super(`${what} не найдена.`)
@@ -40,10 +86,12 @@ export class NotFoundError extends Error {
 }
 
 export async function loadLibrary(db: YasnoDatabase): Promise<LibrarySnapshot> {
-  const [rawInstructions, rawVersions, rawDrafts] = await Promise.all([
+  const [rawInstructions, rawVersions, rawDrafts, rawSessions, rawIssues] = await Promise.all([
     db.instructions.toArray(),
     db.versions.toArray(),
     db.drafts.toArray(),
+    db.sessions.toArray(),
+    db.issues.toArray(),
   ])
   let invalidRecords = 0
   const keepValid = <T>(items: unknown[], parse: (value: unknown) => { success: boolean; data?: T }) =>
@@ -59,9 +107,25 @@ export async function loadLibrary(db: YasnoDatabase): Promise<LibrarySnapshot> {
     .sort((a, b) => a.instructionId.localeCompare(b.instructionId) || a.number - b.number)
     .map((version) => deepFreeze(version))
   const drafts = keepValid(rawDrafts, (v) => draftSchema.safeParse(v))
+  const sessions = keepValid(rawSessions, (v) => trialSessionSchema.safeParse(v)).sort((a, b) =>
+    b.startedAt.localeCompare(a.startedAt),
+  )
+
+  const issues = keepValid(rawIssues, (v) => issueSchema.safeParse(v))
 
   const tamperedVersionIds = new Set(versions.filter((v) => !isVersionIntact(v)).map((v) => v.id))
-  return { instructions, versions, drafts, tamperedVersionIds, invalidRecords }
+  // Тот же контракт целостности, что при открытии испытания: списки и замечания не опираются на повреждённое.
+  const versionById = new Map(versions.map((v) => [v.id, v]))
+  const instructionIds = new Set(instructions.map((i) => i.id))
+  const corruptSessionIds = new Set(
+    sessions
+      .filter((s) => {
+        const version = versionById.get(s.instructionVersionId)
+        return !version || validateTrialRecord(s, version, instructionIds.has(s.instructionId)).length > 0
+      })
+      .map((s) => s.id),
+  )
+  return { instructions, versions, drafts, sessions, corruptSessionIds, issues, tamperedVersionIds, invalidRecords }
 }
 
 async function versionsOf(db: YasnoDatabase, instructionId: string): Promise<InstructionVersion[]> {
@@ -90,12 +154,25 @@ export async function createInstruction(
   return { instruction, draft }
 }
 
-/** Сохраняет черновик и синхронизирует рабочее название инструкции. */
+/**
+ * Сохраняет черновик и синхронизирует рабочее название инструкции.
+ *
+ * Оптимистичная блокировка: `draft.revision` — ревизия, от которой начаты правки.
+ * Если в базе уже другая ревизия (черновик сохранила другая вкладка), запись
+ * не выполняется и бросается DraftConflictError — чужие правки не затираются.
+ * Возвращает сохранённый черновик с новой ревизией.
+ */
 export async function saveDraft(db: YasnoDatabase, draft: Draft): Promise<Draft> {
-  const stored = draftSchema.parse({ ...draft, updatedAt: nowIso() })
-  await db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
-    const instruction = await db.instructions.get(stored.instructionId)
-    if (!instruction) throw new NotFoundError('Инструкция')
+  const candidate = draftSchema.parse(draft)
+  return db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
+    const instruction = await db.instructions.get(candidate.instructionId)
+    if (!instruction) throw new DraftConflictError('instruction-gone', null)
+    const raw = await db.drafts.get(candidate.instructionId)
+    if (!raw) throw new DraftConflictError('draft-gone', null)
+    const existing = draftSchema.parse(raw)
+    if (existing.revision !== candidate.revision) throw new DraftConflictError('changed', existing)
+
+    const stored: Draft = { ...candidate, revision: existing.revision + 1, updatedAt: nowIso() }
     const latest = (await versionsOf(db, stored.instructionId)).at(-1)
     await db.drafts.put(stored)
     await db.instructions.put({
@@ -104,8 +181,76 @@ export async function saveDraft(db: YasnoDatabase, draft: Draft): Promise<Draft>
       description: normalizeText(stored.description).slice(0, LIMITS.descriptionMax),
       updatedAt: stored.updatedAt,
     })
+    return stored
   })
-  return stored
+}
+
+type DraftContent = Pick<Draft, 'title' | 'description' | 'steps'>
+
+/**
+ * Черновик закрыли в другой вкладке (опубликовали или удалили), а здесь остались правки.
+ * Создаёт новый черновик с этим содержимым от последней опубликованной версии.
+ */
+export async function reopenDraftWith(db: YasnoDatabase, instructionId: string, content: DraftContent): Promise<Draft> {
+  return db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
+    const instruction = await db.instructions.get(instructionId)
+    if (!instruction) throw new DraftConflictError('instruction-gone', null)
+    const raw = await db.drafts.get(instructionId)
+    if (raw) throw new DraftConflictError('changed', draftSchema.parse(raw))
+    const latest = (await versionsOf(db, instructionId)).at(-1)
+    const draft = draftSchema.parse({
+      instructionId,
+      title: content.title,
+      description: content.description,
+      steps: content.steps,
+      baseVersionId: latest?.id ?? null,
+      revision: 0,
+      updatedAt: nowIso(),
+    })
+    await db.drafts.add(draft)
+    await db.instructions.put({
+      ...instruction,
+      title: normalizeText(draft.title).slice(0, LIMITS.titleMax) || latest?.title || '',
+      description: normalizeText(draft.description).slice(0, LIMITS.descriptionMax),
+      updatedAt: draft.updatedAt,
+    })
+    return draft
+  })
+}
+
+/**
+ * Инструкцию удалили в другой вкладке: сохраняет оставшиеся на экране правки как новую инструкцию.
+ * Инструкция и черновик пишутся одной транзакцией — при отказе не остаётся пустой заготовки.
+ */
+export async function recreateInstruction(
+  db: YasnoDatabase,
+  content: DraftContent,
+  origin: Origin = 'user',
+): Promise<Draft> {
+  const now = nowIso()
+  const id = createId()
+  const draft = draftSchema.parse({
+    instructionId: id,
+    title: content.title,
+    description: content.description,
+    steps: content.steps.map((step) => ({ stepId: step.stepId, text: step.text })),
+    baseVersionId: null,
+    revision: 0,
+    updatedAt: now,
+  })
+  const instruction = instructionSchema.parse({
+    id,
+    title: normalizeText(draft.title).slice(0, LIMITS.titleMax),
+    description: normalizeText(draft.description).slice(0, LIMITS.descriptionMax),
+    origin,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await db.transaction('rw', db.instructions, db.drafts, async () => {
+    await db.instructions.add(instruction)
+    await db.drafts.add(draft)
+  })
+  return draft
 }
 
 /** Возвращает существующий черновик или создаёт его из последней версии. */
@@ -125,13 +270,22 @@ export async function openDraft(db: YasnoDatabase, instructionId: string): Promi
 /**
  * Публикует черновик как следующую версию. Черновик удаляется,
  * текст версии после этого не меняется.
+ *
+ * `confirmed` — черновик, который пользователь видел в окне подтверждения.
+ * Публикация выполняется, только если в базе сохранена ровно эта ревизия
+ * с тем же содержимым. Иначе ничего не записывается: версия всегда совпадает
+ * с подтверждённым текстом.
  */
-export async function publishDraft(db: YasnoDatabase, instructionId: string): Promise<InstructionVersion> {
+export async function publishDraft(db: YasnoDatabase, confirmed: Draft): Promise<InstructionVersion> {
+  const instructionId = confirmed.instructionId
   return db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
-    const draft = await db.drafts.get(instructionId)
-    if (!draft) throw new NotFoundError('Черновик')
     const instruction = await db.instructions.get(instructionId)
-    if (!instruction) throw new NotFoundError('Инструкция')
+    if (!instruction) throw new DraftConflictError('instruction-gone', null)
+    const raw = await db.drafts.get(instructionId)
+    if (!raw) throw new DraftConflictError('draft-gone', null)
+    const draft = draftSchema.parse(raw)
+    if (draft.revision !== confirmed.revision) throw new DraftConflictError('changed', draft)
+    if (!sameDraftContent(draft, confirmed)) throw new DraftNotSavedError()
 
     const latest = (await versionsOf(db, instructionId)).at(-1) ?? null
     if (draft.baseVersionId !== (latest?.id ?? null)) throw new StaleDraftError()
@@ -168,27 +322,39 @@ export async function discardDraft(db: YasnoDatabase, instructionId: string): Pr
   })
 }
 
-/** Удаляет инструкцию вместе со всеми версиями и черновиком. */
+/** Удаляет инструкцию вместе со всеми версиями, черновиком, испытаниями и задачами. */
 export async function deleteInstruction(db: YasnoDatabase, instructionId: string): Promise<void> {
-  await db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
+  await db.transaction('rw', [db.instructions, db.drafts, db.versions, db.sessions, db.issues], async () => {
+    await db.issues.where('instructionId').equals(instructionId).delete()
+    await db.sessions.where('instructionId').equals(instructionId).delete()
     await db.versions.where('instructionId').equals(instructionId).delete()
     await db.drafts.delete(instructionId)
     await db.instructions.delete(instructionId)
   })
 }
 
-/** Убирает инструкции, которые создали и бросили, не написав ни строки. */
-export async function removeAbandonedInstructions(db: YasnoDatabase): Promise<number> {
+/**
+ * Удаляет пустую инструкцию, которую пользователь только что покинул, не написав ни строки.
+ * Фоновой уборки в приложении нет: функция вызывается только при уходе из редактора этой
+ * инструкции. Удаляет, лишь если в одной транзакции подтверждается всё сразу:
+ * версий нет, черновик пуст и его ревизия та же, что видел уходящий редактор
+ * (значит, в другой вкладке его не меняли). Возвращает `true`, если запись удалена.
+ */
+export async function removeBlankInstruction(
+  db: YasnoDatabase,
+  instructionId: string,
+  expectedRevision: number,
+): Promise<boolean> {
   return db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
-    let removed = 0
-    for (const draft of await db.drafts.toArray()) {
-      const hasVersions = (await db.versions.where('instructionId').equals(draft.instructionId).count()) > 0
-      if (!hasVersions && isDraftBlank(draft)) {
-        await db.drafts.delete(draft.instructionId)
-        await db.instructions.delete(draft.instructionId)
-        removed += 1
-      }
-    }
-    return removed
+    if ((await db.versions.where('instructionId').equals(instructionId).count()) > 0) return false
+    const raw = await db.drafts.get(instructionId)
+    if (!raw) return false
+    const parsed = draftSchema.safeParse(raw)
+    if (!parsed.success) return false
+    const draft = parsed.data
+    if (draft.revision !== expectedRevision || !isDraftBlank(draft)) return false
+    await db.drafts.delete(instructionId)
+    await db.instructions.delete(instructionId)
+    return true
   })
 }

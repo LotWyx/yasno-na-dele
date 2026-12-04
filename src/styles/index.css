@@ -2,55 +2,101 @@
 @import 'tailwindcss';
 
 /*
- * Дизайн-система «Ясно на деле».
- * Принцип: сплошная рамка — зафиксировано (версия), пунктир — можно менять (черновик).
- * Цвет никогда не единственный носитель смысла: у каждого статуса есть текст и значок.
+ * Дизайн-система «Ясно на деле» v5 — Graphite & Cobalt.
+ *
+ * Идея: инструкция — точный документ, спецификация действий. Ведущий приём — «ось шагов»:
+ * тонкая вертикаль с номерами слева от текста (документ версии, итоги, замечания, сравнение).
+ * Списки — строки с волосяными разделителями на одном листе, а не стопки карточек.
+ *
+ * Семантические роли (одно значение — один смысл):
+ *   Background — canvas #F8FAFC · Surface — paper #FFF · Sunken — sunken · Elevated — paper + shadow-float
+ *   Text primary — ink #101827 · secondary — ink-soft · подписи — ink-muted
+ *   Border — line · Border interactive — line-control · поле ввода — line-strong (≥ 3:1)
+ *   Accent — brand #2563EB · Accent hover — brand-strong · Accent subtle — brand-tint
+ *   Правка («стало», новая формулировка) — тоже кобальт: brand-tint + сплошная граница
+ *   Затруднение — marker (янтарь) · Warning — amber · Error — red · Success — success
+ *   Focus ring — brand, 3 px · Графитовая полоса навигации — graphite
+ *
+ * Правила:
+ * — Тень только у того, что лежит поверх страницы: диалоги, закреплённые панели.
+ * — Радиусы чёткие: метка 4, элемент управления 8, лист 12. Пилюль нет.
+ * — Цвет никогда не единственный носитель смысла: у статуса есть текст и/или форма.
+ * — Метки (Badge) — только для состояния; не украшение.
  */
 @theme {
   --font-sans: 'Golos Text Variable', 'Golos Text', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Нейтральные: прохладный серо-зелёный, без «тёплой бумаги» */
-  --color-canvas: #eff3f0;
+  /* Нейтральные: графит на холодном светлом фоне */
+  --color-canvas: #f8fafc;
   --color-paper: #ffffff;
-  --color-sunken: #f6f8f6;
-  --color-ink: #132a22;
-  --color-ink-soft: #3d5148;
-  --color-ink-muted: #5a6c64;
-  --color-line: #d5ddd8;
-  --color-line-strong: #a9b8b0;
+  --color-sunken: #f1f4f8;
+  --color-graphite: #101827;
+  --color-graphite-soft: #1e2736;
+  --color-ink: #101827;
+  --color-ink-soft: #364152;
+  /* Вторичный текст: ≥ 5,5:1 к белому и к canvas */
+  --color-ink-muted: #556173;
+  --color-line: #e3e8ef;
+  --color-line-control: #cbd3df;
+  /* Граница полей ввода: ≥ 3:1 к белому (WCAG 1.4.11) */
+  --color-line-strong: #8590a3;
 
-  /* Основной — глубокий зелёный */
-  --color-brand: #145a41;
-  --color-brand-strong: #0c4331;
-  --color-brand-tint: #e3efe8;
-  --color-brand-tint-strong: #c7dfd1;
+  /* Кобальт — действие, навигация, правка. Белый текст на brand — 5,2:1 */
+  --color-brand: #2563eb;
+  --color-brand-strong: #1d4ed8;
+  --color-brand-tint: #eff4ff;
+  --color-brand-tint-strong: #d9e5fe;
+  /* Кобальт на графите (активный пункт навигации) */
+  --color-brand-on-dark: #8fb1ff;
 
-  /* Предупреждение — приглушённый жёлтый */
-  --color-amber-ink: #6e4b0c;
-  --color-amber-tint: #fbf1d9;
-  --color-amber-line: #e3c886;
+  /* Затруднение — янтарь. Отдельно от кобальта: «здесь было трудно» ≠ «здесь правка» */
+  --color-marker: #fcd679;
+  --color-marker-soft: #fef5d9;
+  --color-marker-ink: #6b4200;
 
-  /* Ошибка — мягкий красный */
-  --color-red-ink: #973128;
-  --color-red-tint: #fbeae6;
-  --color-red-line: #e9b8ae;
+  /* Успех — «Самостоятельно», «Исправлено», «Без затруднений». Только для статусов */
+  --color-success: #15803d;
+  --color-success-tint: #ecf8f0;
 
+  /* Предупреждение */
+  --color-amber-ink: #6b4200;
+  --color-amber-tint: #fef8e7;
+  --color-amber-line: #f0cf7a;
+
+  /* Ошибка и необратимые действия */
+  --color-red-ink: #b42318;
+  --color-red-tint: #fef1ef;
+  --color-red-line: #f5c2bc;
+
+  /* Типографическая шкала: 13 / 14 / 16 / 18 / 20 / 24 / 32 px; первый экран — до 48 */
   --text-xs: 0.8125rem;
-  --text-xs--line-height: 1.35;
+  --text-xs--line-height: 1.4;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.45;
   --text-base: 1rem;
   --text-base--line-height: 1.55;
   --text-lg: 1.125rem;
   --text-lg--line-height: 1.5;
-  --text-xl: 1.3125rem;
+  --text-xl: 1.25rem;
   --text-xl--line-height: 1.3;
-  --text-2xl: 1.625rem;
+  --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.2;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.1;
 
+  /* Радиусы: метка → элемент управления → лист */
+  --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-surface: 12px;
+
+  /* Тени — только для слоёв поверх страницы */
+  --shadow-float: 0 1px 2px rgb(16 24 39 / 0.08), 0 20px 48px -18px rgb(16 24 39 / 0.32);
+  --shadow-bar: 0 -1px 0 var(--color-line), 0 -12px 32px -20px rgb(16 24 39 / 0.3);
+
+  /* Движение: короткое и спокойное */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @layer base {
@@ -60,6 +106,10 @@
     font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    /* Поле в фокусе не прячется под закреплёнными панелями редактора или испытания */
+    scroll-padding-top: calc(var(--top-bar, 0px) + 1rem);
+    scroll-padding-bottom: calc(var(--bottom-bar, 0px) + 1rem);
   }
 
   body {
@@ -70,7 +120,7 @@
   h2,
   h3 {
     text-wrap: balance;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.02em;
   }
 
   p {
@@ -100,21 +150,131 @@
   }
 }
 
+/* Поверхность — документ или группа, которую нужно отделить от фона. Утилита: работает с lg:, md: и т. д. */
+@utility surface {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-surface);
+}
+
 @layer components {
-  /* Рельс шагов: последовательность действий — главный визуальный мотив.
-     --rail-x — центр кружка с номером, --rail-dot — его размер. */
+  /* Номер на поле документа. Пометка маркером — шаг изменён или на нём было затруднение. */
+  .margin-number {
+    --rail-x: 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding-inline: 0.25rem;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink-muted);
+  }
+  /* Затруднение на шаге — янтарная отметка на оси. */
+  .margin-number[data-mark='true'] {
+    background: var(--color-marker);
+    color: var(--color-marker-ink);
+  }
+  /* Шаг изменён — кобальтовая отметка: здесь правка редактора. */
+  .margin-number[data-mark='change'] {
+    background: var(--color-brand);
+    color: #fff;
+  }
+
+  /*
+   * Ось шагов — ведущий приём: номера стоят на тонкой вертикали слева от текста.
+   * Список <ol class="step-rail"> с <li>, внутри которых первым идёт .margin-number.
+   */
   .step-rail > li {
     position: relative;
   }
-  .step-rail > li:not(:last-child)::before {
+  .step-rail > li::before {
     content: '';
     position: absolute;
-    left: calc(var(--rail-x, 1rem) - 1px);
-    top: calc(var(--rail-dot, 2rem) + 6px);
-    bottom: 6px;
-    width: 2px;
-    border-radius: 1px;
-    background: var(--color-line);
+    left: calc(var(--rail-x, 0.875rem) - 0.5px);
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--color-line-control);
+  }
+  .step-rail > li:first-child::before {
+    top: var(--rail-start, 1.25rem);
+  }
+  .step-rail > li:last-child::before {
+    bottom: auto;
+    height: var(--rail-start, 1.25rem);
+  }
+  .step-rail > li:only-child::before {
+    display: none;
+  }
+  .step-rail .margin-number {
+    width: 1.75rem;
+    min-width: 1.75rem;
+    padding-inline: 0;
+    border-radius: 999px;
+    position: relative;
+    z-index: 1;
+    background: var(--color-paper);
+    box-shadow: 0 0 0 1px var(--color-line-control);
+  }
+  .step-rail .margin-number[data-mark='true'] {
+    background: var(--color-marker);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-marker-ink) 35%, transparent);
+  }
+  .step-rail .margin-number[data-mark='change'] {
+    background: var(--color-brand);
+    box-shadow: none;
+  }
+
+  /*
+   * Spotlight-знакомство. Затемнение — тень «отверстия» (rgb 15 23 42 / 48 %): заметное, но страница
+   * под ним читается. Сам элемент виден сквозь отверстие без изменений; вокруг — кобальтовая линия
+   * и мягкий ореол. Без мигания: отверстие переезжает к следующему элементу один раз.
+   */
+  .spotlight-dim {
+    position: absolute;
+    inset: 0;
+    background: rgb(15 23 42 / 0.48);
+  }
+  .spotlight-hole {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    box-shadow:
+      0 0 0 2px var(--color-brand),
+      0 0 0 7px rgb(37 99 235 / 0.2),
+      0 0 0 200vmax rgb(15 23 42 / 0.48);
+  }
+  .spotlight-hole[data-animate] {
+    transition:
+      transform 280ms var(--ease-out),
+      width 280ms var(--ease-out),
+      height 280ms var(--ease-out),
+      border-radius 280ms var(--ease-out);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .spotlight-layer[open] {
+      animation: spotlight-in 180ms var(--ease-out) 1;
+    }
+  }
+
+  /* Новая формулировка в тексте: кобальтовая подложка — «это правка» */
+  .marker {
+    background-image: linear-gradient(transparent 12%, var(--color-brand-tint-strong) 12%, var(--color-brand-tint-strong) 92%, transparent 92%);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding-inline: 0.15em;
+    margin-inline: -0.15em;
+  }
+}
+
+@keyframes spotlight-in {
+  from {
+    opacity: 0;
   }
 }
 
@@ -122,6 +282,20 @@
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }
 

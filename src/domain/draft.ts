@@ -28,6 +28,7 @@ export function createEmptyDraft(instructionId: string, now: string): Draft {
     description: '',
     steps: [createDraftStep()],
     baseVersionId: null,
+    revision: 0,
     updatedAt: now,
   }
 }
@@ -40,6 +41,7 @@ export function draftFromVersion(version: InstructionVersion, now: string): Draf
     description: version.description,
     steps: version.steps.map((step) => ({ stepId: step.stepId, text: step.text })),
     baseVersionId: version.id,
+    revision: 0,
     updatedAt: now,
   }
 }
@@ -78,4 +80,61 @@ export function moveStep(steps: DraftStep[], stepId: string, delta: number): Dra
   if (!moved) return steps
   next.splice(to, 0, moved)
   return next
+}
+
+/** Совпадает ли содержимое двух черновиков (без служебных полей: ревизии и даты). */
+export function sameDraftContent(
+  a: Pick<Draft, 'title' | 'description' | 'steps'>,
+  b: Pick<Draft, 'title' | 'description' | 'steps'>,
+): boolean {
+  return (
+    a.title === b.title &&
+    a.description === b.description &&
+    a.steps.length === b.steps.length &&
+    a.steps.every((step, index) => step.stepId === b.steps[index]?.stepId && step.text === b.steps[index]?.text)
+  )
+}
+
+/** Единственный пустой шаг — заготовка новой инструкции. Вставленный список заменяет его. */
+export function isOnlyBlankStep(steps: DraftStep[]): boolean {
+  return steps.length === 1 && normalizeText(steps[0]?.text ?? '') === ''
+}
+
+/** Сколько шагов ещё можно добавить списком с учётом заменяемой заготовки. */
+export function roomForStepList(steps: DraftStep[], max: number): number {
+  return isOnlyBlankStep(steps) ? max : Math.max(0, max - steps.length)
+}
+
+/**
+ * Добавляет строки как шаги в конец. Единственный пустой шаг заменяется списком.
+ * Если места не хватает, возвращает `null` — список не обрезается молча.
+ */
+export function appendStepLines(steps: DraftStep[], lines: string[], max: number): DraftStep[] | null {
+  if (lines.length > roomForStepList(steps, max)) return null
+  const created = lines.map((text) => createDraftStep(text))
+  return isOnlyBlankStep(steps) ? created : [...steps, ...created]
+}
+
+/**
+ * Позиции (с нуля) шагов, чей `stepId` уже встречался выше. Общее правило для импорта, публикации
+ * и редактора: у каждого шага черновика и версии свой идентификатор, иначе отметки испытаний
+ * и сравнение версий не могут однозначно сослаться на шаг.
+ */
+export function duplicateStepPositions(steps: ReadonlyArray<{ stepId: string }>): number[] {
+  const seen = new Set<string>()
+  const repeated: number[] = []
+  steps.forEach((step, index) => {
+    if (seen.has(step.stepId)) repeated.push(index)
+    seen.add(step.stepId)
+  })
+  return repeated
+}
+
+/**
+ * Явное восстановление по решению редактора: повторный шаг получает новый идентификатор, текст не меняется.
+ * Первый шаг с этим идентификатором сохраняет его — и связь с опубликованной версией.
+ */
+export function separateDuplicateSteps(steps: DraftStep[]): DraftStep[] {
+  const repeated = new Set(duplicateStepPositions(steps))
+  return steps.map((step, index) => (repeated.has(index) ? { ...step, stepId: createId() } : step))
 }
