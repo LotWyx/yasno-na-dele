@@ -4,9 +4,9 @@ export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'dang
 export type ButtonSize = 'md' | 'lg'
 
 /*
- * Кнопки: скругление элемента управления (8 px), без пилюль и без декоративных теней.
- * primary — одно главное действие экрана (кобальт), secondary — нейтральная рамка,
- * quiet (третий уровень) — текст кобальтом, danger — необратимое.
+ * Кнопки: скругление элемента управления (12 px) и без декоративных теней.
+ * primary — одно главное действие экрана (зелень), secondary — нейтральная рамка,
+ * quiet (третий уровень) — текст тёмно-зелёным, danger — необратимое.
  * Высота: md — 44 px (минимальная зона нажатия), lg — 52 px для главных действий на смартфоне.
  */
 const base =
@@ -25,7 +25,7 @@ const variants: Record<ButtonVariant, string> = {
     'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong',
   secondary:
     'bg-paper text-ink border border-line-control hover:border-line-strong hover:bg-sunken active:bg-brand-tint',
-  quiet: 'text-brand hover:bg-brand-tint active:bg-brand-tint-strong px-3',
+  quiet: 'text-brand-strong hover:bg-brand-tint active:bg-brand-tint-strong px-3',
   danger: 'bg-paper text-red-ink border border-red-line hover:border-red-ink hover:bg-red-tint active:bg-red-tint',
   'danger-quiet': 'text-red-ink hover:bg-red-tint active:bg-red-tint px-3',
 }

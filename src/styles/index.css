@@ -2,61 +2,64 @@
 @import 'tailwindcss';
 
 /*
- * Дизайн-система «Ясно на деле» v5 — Graphite & Cobalt.
+ * Дизайн-система «Ясно на деле» V5 — «Ясная зелень».
  *
- * Идея: инструкция — точный документ, спецификация действий. Ведущий приём — «ось шагов»:
- * тонкая вертикаль с номерами слева от текста (документ версии, итоги, замечания, сравнение).
- * Списки — строки с волосяными разделителями на одном листе, а не стопки карточек.
+ * Идея: спокойная светлая среда, в которой инструкция читается как ясный документ, а действие —
+ * одна заметная зелёная кнопка. Ведущий приём сохранён — «ось шагов»: номера на тонкой вертикали
+ * слева от текста. Крупные мягкие листы (28–36 px), белая капсульная навигация.
  *
  * Семантические роли (одно значение — один смысл):
- *   Background — canvas #F8FAFC · Surface — paper #FFF · Sunken — sunken · Elevated — paper + shadow-float
- *   Text primary — ink #101827 · secondary — ink-soft · подписи — ink-muted
- *   Border — line · Border interactive — line-control · поле ввода — line-strong (≥ 3:1)
- *   Accent — brand #2563EB · Accent hover — brand-strong · Accent subtle — brand-tint
- *   Правка («стало», новая формулировка) — тоже кобальт: brand-tint + сплошная граница
+ *   Background — canvas #F5F7F6 · Surface — paper #FFF · Sunken — sunken · Elevated — paper + shadow-float
+ *   Heading — ink #19272D · Text — ink-soft #26343A · Secondary — ink-muted #65716C
+ *   Border — line #DDE6DC · Border interactive — line-control · поле ввода — line-strong (≥ 3:1)
+ *   Primary — brand #258500 (заливка; белый текст 4,7:1) · Hover — brand-strong #1C6D00
+ *   Текст-действие (ссылки, «тихие» кнопки) — brand-strong #1C6D00: 6:1 к фону; #258500 текстом
+ *   на #F5F7F6 даёт только 4,4:1, поэтому для текста не используется.
+ *   Subtle — brand-tint #E9F8DF · Правка («стало») — тоже зелень: brand-tint + сплошная граница
  *   Затруднение — marker (янтарь) · Warning — amber · Error — red · Success — success
- *   Focus ring — brand, 3 px · Графитовая полоса навигации — graphite
+ *   Focus ring — brand-strong, 3 px
  *
  * Правила:
- * — Тень только у того, что лежит поверх страницы: диалоги, закреплённые панели.
- * — Радиусы чёткие: метка 4, элемент управления 8, лист 12. Пилюль нет.
+ * — Тень только у того, что лежит поверх страницы: диалоги, закреплённые панели, капсула навигации.
+ * — Радиусы: крупный лист 28 (на смартфоне 22), карточка/блок 18, элемент управления 12, метка 8.
+ *   Капсула (999) — только у навигации и меток-«таблеток».
  * — Цвет никогда не единственный носитель смысла: у статуса есть текст и/или форма.
  * — Метки (Badge) — только для состояния; не украшение.
  */
 @theme {
   --font-sans: 'Golos Text Variable', 'Golos Text', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Нейтральные: графит на холодном светлом фоне */
-  --color-canvas: #f8fafc;
+  /* Нейтральные: тёплый серо-зелёный фон, графитово-зелёный текст */
+  --color-canvas: #f5f7f6;
   --color-paper: #ffffff;
-  --color-sunken: #f1f4f8;
-  --color-graphite: #101827;
-  --color-graphite-soft: #1e2736;
-  --color-ink: #101827;
-  --color-ink-soft: #364152;
-  /* Вторичный текст: ≥ 5,5:1 к белому и к canvas */
-  --color-ink-muted: #556173;
-  --color-line: #e3e8ef;
-  --color-line-control: #cbd3df;
-  /* Граница полей ввода: ≥ 3:1 к белому (WCAG 1.4.11) */
-  --color-line-strong: #8590a3;
+  --color-sunken: #eef2ef;
+  --color-graphite: #19272d;
+  --color-graphite-soft: #24353c;
+  --color-ink: #19272d;
+  --color-ink-soft: #26343a;
+  /* Вторичный текст: 5,1:1 к белому, 4,7:1 к canvas */
+  --color-ink-muted: #65716c;
+  --color-line: #dde6dc;
+  --color-line-control: #c4d0c3;
+  /* Граница полей ввода: 3,6:1 к белому (WCAG 1.4.11) */
+  --color-line-strong: #7d8a7c;
 
-  /* Кобальт — действие, навигация, правка. Белый текст на brand — 5,2:1 */
-  --color-brand: #2563eb;
-  --color-brand-strong: #1d4ed8;
-  --color-brand-tint: #eff4ff;
-  --color-brand-tint-strong: #d9e5fe;
-  /* Кобальт на графите (активный пункт навигации) */
-  --color-brand-on-dark: #8fb1ff;
+  /* Зелень — действие, навигация, правка */
+  --color-brand: #258500;
+  --color-brand-strong: #1c6d00;
+  --color-brand-tint: #e9f8df;
+  --color-brand-tint-strong: #d2efbf;
+  /* Зелень на тёмном (знак на тёмном фоне, тёмные плашки) */
+  --color-brand-on-dark: #8fdc63;
 
-  /* Затруднение — янтарь. Отдельно от кобальта: «здесь было трудно» ≠ «здесь правка» */
+  /* Затруднение — янтарь. Отдельно от зелени: «здесь было трудно» ≠ «здесь правка» */
   --color-marker: #fcd679;
   --color-marker-soft: #fef5d9;
   --color-marker-ink: #6b4200;
 
-  /* Успех — «Самостоятельно», «Исправлено», «Без затруднений». Только для статусов */
-  --color-success: #15803d;
-  --color-success-tint: #ecf8f0;
+  /* Успех — «Самостоятельно», «Исправлено», «Без затруднений». Только для статусов, всегда с текстом */
+  --color-success: #17713a;
+  --color-success-tint: #e7f5ec;
 
   /* Предупреждение */
   --color-amber-ink: #6b4200;
@@ -84,16 +87,19 @@
   --text-3xl: 2rem;
   --text-3xl--line-height: 1.1;
 
-  /* Радиусы: метка → элемент управления → лист */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-surface: 12px;
+  /* Радиусы: метка → элемент управления → карточка → лист */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-surface: 22px;
+  --radius-sheet: 30px;
 
   /* Тени — только для слоёв поверх страницы */
-  --shadow-float: 0 1px 2px rgb(16 24 39 / 0.08), 0 20px 48px -18px rgb(16 24 39 / 0.32);
-  --shadow-bar: 0 -1px 0 var(--color-line), 0 -12px 32px -20px rgb(16 24 39 / 0.3);
+  --shadow-float: 0 1px 2px rgb(25 39 45 / 0.08), 0 20px 48px -18px rgb(25 39 45 / 0.3);
+  --shadow-bar: 0 -1px 0 var(--color-line), 0 -12px 32px -20px rgb(25 39 45 / 0.28);
+  /* Капсула навигации: мягкая тень, как у листа, лежащего на столе */
+  --shadow-capsule: 0 1px 2px rgb(25 39 45 / 0.05), 0 10px 30px -14px rgb(25 39 45 / 0.22);
 
   /* Движение: короткое и спокойное */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -129,7 +135,7 @@
 
   /* Видимый фокус для клавиатуры — на всех интерактивных элементах */
   :focus-visible {
-    outline: 3px solid var(--color-brand);
+    outline: 3px solid var(--color-brand-strong);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -155,9 +161,23 @@
   background: var(--color-paper);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-surface);
+  @media (min-width: 48rem) {
+    border-radius: var(--radius-sheet);
+  }
 }
 
 @layer components {
+  /*
+   * Заголовок экрана — выразительный: крупный, плотный, с отрицательной разрядкой.
+   * Рабочий текст при этом остаётся компактным (16 px). Шрифт — Golos Text из пакета, без внешних запросов.
+   */
+  .display-title {
+    font-size: clamp(1.875rem, 1.35rem + 2.1vw, 2.875rem);
+    line-height: 1.06;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    color: var(--color-ink);
+  }
   /* Номер на поле документа. Пометка маркером — шаг изменён или на нём было затруднение. */
   .margin-number {
     --rail-x: 0.875rem;
@@ -178,7 +198,7 @@
     background: var(--color-marker);
     color: var(--color-marker-ink);
   }
-  /* Шаг изменён — кобальтовая отметка: здесь правка редактора. */
+  /* Шаг изменён — зелёная отметка: здесь правка редактора. */
   .margin-number[data-mark='change'] {
     background: var(--color-brand);
     color: #fff;
@@ -230,14 +250,14 @@
   }
 
   /*
-   * Spotlight-знакомство. Затемнение — тень «отверстия» (rgb 15 23 42 / 48 %): заметное, но страница
-   * под ним читается. Сам элемент виден сквозь отверстие без изменений; вокруг — кобальтовая линия
+   * Spotlight-знакомство. Затемнение — тень «отверстия» (графит 50 %): заметное, но страница
+   * под ним читается. Сам элемент виден сквозь отверстие без изменений; вокруг — зелёная линия
    * и мягкий ореол. Без мигания: отверстие переезжает к следующему элементу один раз.
    */
   .spotlight-dim {
     position: absolute;
     inset: 0;
-    background: rgb(15 23 42 / 0.48);
+    background: rgb(25 39 45 / 0.5);
   }
   .spotlight-hole {
     position: absolute;
@@ -246,8 +266,8 @@
     pointer-events: none;
     box-shadow:
       0 0 0 2px var(--color-brand),
-      0 0 0 7px rgb(37 99 235 / 0.2),
-      0 0 0 200vmax rgb(15 23 42 / 0.48);
+      0 0 0 7px rgb(37 133 0 / 0.22),
+      0 0 0 200vmax rgb(25 39 45 / 0.5);
   }
   .spotlight-hole[data-animate] {
     transition:
@@ -262,7 +282,96 @@
     }
   }
 
-  /* Новая формулировка в тексте: кобальтовая подложка — «это правка» */
+  /* Фрагмент автоматической подсказки: пунктир, а не заливка — это не наблюдение и не правка */
+  .clarity-mark {
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-decoration-style: dashed;
+    text-decoration-color: var(--color-brand);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.22em;
+  }
+
+  /* Лист для печати. На экране — предпросмотр бумаги A4, в печати — только содержимое, чёрным по белому. */
+  .print-sheet {
+    background: #fff;
+    color: #000;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-surface);
+    padding: 1.25rem;
+    max-width: 210mm;
+    margin-inline: auto;
+    font-size: 12pt;
+    line-height: 1.45;
+    @media (min-width: 40rem) {
+      padding: 16mm 15mm;
+    }
+  }
+  .print-sheet[data-size='large'] {
+    font-size: 15pt;
+  }
+  .print-title {
+    font-size: 1.7em;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .print-meta {
+    color: #333;
+    font-size: 0.85em;
+  }
+  .print-heading {
+    font-size: 1.15em;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .print-step {
+    display: grid;
+    grid-template-columns: 2em minmax(0, 1fr);
+    column-gap: 0.6em;
+    padding-block: 0.6em;
+    border-top: 0.5pt solid #9aa3af;
+    break-inside: avoid;
+  }
+  .print-sheet[data-size='large'] .print-step {
+    font-size: 1.2em;
+    line-height: 1.4;
+  }
+  .print-step-number {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-box {
+    display: inline-block;
+    width: 0.85em;
+    height: 0.85em;
+    border: 1pt solid #000;
+    border-radius: 2px;
+    vertical-align: -0.1em;
+  }
+  .print-line {
+    height: 1.7em;
+    border-bottom: 0.5pt solid #6b7280;
+  }
+  .print-block {
+    break-inside: avoid;
+  }
+  /* Изображение шага на бумаге: не выше трети листа, чтобы шаг с картинкой не разрывался между страницами. */
+  .print-image {
+    display: block;
+    max-width: min(100%, 12cm);
+    max-height: 8cm;
+    width: auto;
+    height: auto;
+    margin-block: 0.35em 0.15em;
+    border: 0.5pt solid #9aa3af;
+    border-radius: 4px;
+    object-fit: contain;
+  }
+
+  /* Новая формулировка в тексте: зелёная подложка — «это правка» */
   .marker {
     background-image: linear-gradient(transparent 12%, var(--color-brand-tint-strong) 12%, var(--color-brand-tint-strong) 92%, transparent 92%);
     box-decoration-break: clone;
@@ -306,7 +415,26 @@
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 16mm 15mm 18mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
   .no-print {
     display: none !important;
+  }
+  .print-sheet {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    max-width: none;
+  }
+  /* Ссылки на бумаге не нажимаются — печатаются обычным текстом. */
+  .print-sheet a {
+    color: inherit;
+    text-decoration: none;
   }
 }

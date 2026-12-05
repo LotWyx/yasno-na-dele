@@ -5,7 +5,7 @@ import { Callout } from '../components/ui/Callout'
 import { Button, ButtonLink } from '../components/ui/Button'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { cx } from '../components/ui/cx'
-import { IconChevronRight, IconLock, IconPencil, IconPlay, IconRoute } from '../components/ui/icons'
+import { IconChevronRight, IconLock, IconPencil, IconPlay, IconPrinter, IconRoute } from '../components/ui/icons'
 import { db } from '../db/database'
 import { deleteInstruction } from '../db/repository'
 import { startTrial, TrialVersionError } from '../db/trials'
@@ -47,6 +47,8 @@ export function InstructionPage({ id, versionNumber }: { id: string; versionNumb
   const previous = versions.find((v) => v.number === version.number - 1)
   const diff = previous ? diffContent(previous, version) : undefined
   const tampered = snapshot?.tamperedVersionIds.has(version.id) ?? false
+  // Версия без своих изображений (например, загружена не вся часть файла) не готова к испытанию.
+  const mediaMissing = snapshot?.mediaMissingVersionIds.has(version.id) ?? false
   const hasDraftChanges = summary.state === 'pending-changes'
   const nextNumber = latest.number + 1
   const sessions = snapshot?.sessions.filter((s) => s.instructionId === id) ?? []
@@ -107,7 +109,8 @@ export function InstructionPage({ id, versionNumber }: { id: string; versionNumb
                 Продолжить испытание
               </ButtonLink>
             ) : (
-              !tampered && (
+              !tampered &&
+              !mediaMissing && (
                 <Button variant="primary" icon={<IconPlay size={18} />} onClick={() => void begin()} disabled={starting}>
                   Начать испытание версии {version.number}
                 </Button>
@@ -166,17 +169,24 @@ export function InstructionPage({ id, versionNumber }: { id: string; versionNumb
                 </p>
               )}
             </div>
-            {diff?.hasChanges && (
-              <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 text-sm font-medium text-ink-soft">
-                <input
-                  type="checkbox"
-                  checked={showPrevious}
-                  onChange={(e) => setShowPrevious(e.target.checked)}
-                  className="size-[1.125rem] accent-brand"
-                />
-                Показывать прежние формулировки
-              </label>
-            )}
+            <div className="-ml-3 flex shrink-0 flex-col items-start sm:-mr-3 sm:ml-0 sm:items-end">
+              {!tampered && !mediaMissing && (
+                <ButtonLink href={paths.print(id, version.number)} variant="quiet" icon={<IconPrinter size={18} />}>
+                  Распечатать
+                </ButtonLink>
+              )}
+              {diff?.hasChanges && (
+                <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 text-sm font-medium text-ink-soft">
+                  <input
+                    type="checkbox"
+                    checked={showPrevious}
+                    onChange={(e) => setShowPrevious(e.target.checked)}
+                    className="size-[1.125rem] accent-brand"
+                  />
+                  Показывать прежние формулировки
+                </label>
+              )}
+            </div>
           </div>
 
           {tampered && (
@@ -184,6 +194,15 @@ export function InstructionPage({ id, versionNumber }: { id: string; versionNumb
               <p>
                 Текст может не совпадать с опубликованным. Не проводите по ней испытания: внесите правки и опубликуйте
                 новую версию.
+              </p>
+            </Callout>
+          )}
+
+          {mediaMissing && !tampered && (
+            <Callout tone="warning" role="alert" title="В этом браузере нет изображений этой версии.">
+              <p>
+                Версия не готова к испытанию: без изображений действия могут понять иначе. Загрузите все части файла
+                переноса по порядку.
               </p>
             </Callout>
           )}
@@ -256,6 +275,7 @@ export function InstructionPage({ id, versionNumber }: { id: string; versionNumb
           «{instruction.title}» будет удалена вместе со всеми версиями ({versions.length}), черновиком и испытаниями
           ({sessions.length}). Восстановить её не получится.
         </p>
+        <p>Изображения инструкции останутся в браузере. Удалить их можно на странице «Данные и резервные копии».</p>
       </ConfirmDialog>
     </Page>
   )
@@ -265,13 +285,13 @@ export function InstructionPage({ id, versionNumber }: { id: string; versionNumb
 function TourInvite() {
   const { start, busy } = useStartTour()
   return (
-    <div className="grid gap-3 rounded-[var(--radius-surface)] bg-graphite px-5 py-5 text-white [&_:focus-visible]:outline-brand-on-dark">
+    <div className="grid gap-3 rounded-[var(--radius-lg)] border border-brand-tint-strong bg-brand-tint px-5 py-5 text-ink">
       <p className="flex items-center gap-2 font-semibold">
         <IconRoute size={18} className="shrink-0" />
         Знакомство на этом примере
       </p>
-      <p className="text-sm text-white/75">
-        Семь коротких этапов на настоящих экранах: от непонятного шага до повторной проверки. Около трёх минут.
+      <p className="text-sm text-ink-soft">
+        Семь коротких этапов на настоящих экранах: от непонятного действия до повторной проверки. Около трёх минут.
       </p>
       <Button variant="primary" onClick={() => void start()} disabled={busy}>
         Начать знакомство
@@ -310,7 +330,7 @@ function NextStep({
   let link: { href: string; label: string } | null = null
   if (running) {
     title = 'Испытание идёт'
-    text = 'Его можно продолжить с того же шага — отметки сохранены.'
+    text = 'Его можно продолжить с того же действия. Отметки сохранены.'
   } else if (hasDraftChanges) {
     title = `Опубликуйте версию ${latestNumber + 1}`
     text = `В черновике: ${draftChanges}. Пока он не опубликован, испытания проводятся по версии ${latestNumber}.`
@@ -320,22 +340,22 @@ function NextStep({
     text =
       versionsCount > 1
         ? 'Проведите повторное испытание: так станет видно, помогли ли правки. Наставник может работать на своём телефоне — передайте ему файл.'
-        : 'Проведите испытание: наставник отмечает, как прошёл каждый шаг. Можно на этом устройстве или передать ему файл.'
+        : 'Проведите испытание: наставник отмечает, как прошло каждое действие. Можно на этом устройстве или передать ему файл.'
     link = { href: paths.exportData(id), label: 'Передать наставнику файлом' }
   } else if (openTasks > 0 || problemStepsLatest > 0) {
     title = 'Разберите замечания'
     text =
       openTasks > 0
         ? `Открытых задач редактору: ${openTasks}. Уточните формулировки и опубликуйте новую версию.`
-        : `В испытаниях версии ${latestNumber} затруднения были на шагах: ${problemStepsLatest}. Решите, что уточнить.`
+        : `Действий с затруднениями в испытаниях версии ${latestNumber}: ${problemStepsLatest}. Решите, что уточнить.`
     link = { href: paths.issues(id), label: 'Открыть замечания' }
   } else if (versionsCount > 1) {
     title = 'Сравните версии'
-    text = `Испытаний версии ${latestNumber}: ${finishedLatest}. Посмотрите по шагам, как прошли старая и новая версии.`
+    text = `Испытаний версии ${latestNumber}: ${finishedLatest}. Посмотрите, как прошли действия в старой и новой версии.`
     link = { href: paths.compare(id), label: 'Открыть сравнение' }
   } else {
     title = 'Затруднений не отмечено'
-    text = `Испытаний версии ${latestNumber}: ${finishedLatest}. Несколько попыток не доказывают, что текст понятен всем, — продолжайте проверять.`
+    text = `Испытаний версии ${latestNumber}: ${finishedLatest}. Несколько попыток не доказывают, что текст понятен всем. Продолжайте проверять.`
     link = { href: paths.trials(id), label: 'Все испытания' }
   }
   return (
@@ -348,7 +368,7 @@ function NextStep({
       {link && (
         <a
           href={link.href}
-          className="mt-1 inline-flex min-h-11 w-fit items-center gap-1 rounded-sm font-semibold text-brand underline-offset-4 hover:underline"
+          className="mt-1 inline-flex min-h-11 w-fit items-center gap-1 rounded-sm font-semibold text-brand-strong underline-offset-4 hover:underline"
         >
           {link.label}
           <IconChevronRight size={16} />

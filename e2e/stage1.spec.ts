@@ -21,7 +21,7 @@ test.afterEach(() => {
   expect(consoleErrors).toEqual([])
 })
 
-const stepFields = (page: Page) => page.getByRole('textbox', { name: /^Шаг \d+ из \d+$/ })
+const stepFields = (page: Page) => page.getByRole('textbox', { name: /^Действие \d+ из \d+$/ })
 
 async function stepTexts(page: Page) {
   return stepFields(page).evaluateAll((nodes) => nodes.map((n) => (n as HTMLTextAreaElement).value))
@@ -47,8 +47,8 @@ test('создание, перестановка, сохранение и пуб
 
   // Вставка списком
   await page.getByRole('button', { name: 'Вставить списком' }).click()
-  await page.getByLabel('Вставьте список шагов').fill('1. Положите пакетик в кружку.\n2) Залейте кипяток.\n\n- Добавьте дольку лимона.')
-  await page.getByRole('button', { name: 'Добавить 3 шага' }).click()
+  await page.getByLabel('Вставьте список действий').fill('1. Положите пакетик в кружку.\n2) Залейте кипяток.\n\n- Добавьте дольку лимона.')
+  await page.getByRole('button', { name: 'Добавить 3 действия' }).click()
   expect(await stepTexts(page)).toEqual([
     'Налейте воду в чайник.',
     'Включите чайник.',
@@ -59,8 +59,8 @@ test('создание, перестановка, сохранение и пуб
 
   // Редактирование и перестановка: кнопкой и клавишами Alt+↑
   await stepFields(page).nth(1).fill('Включите чайник и дождитесь щелчка.')
-  await page.getByRole('button', { name: 'Переместить шаг 3 выше' }).click()
-  await expect(page.getByRole('button', { name: 'Переместить шаг 2 выше' })).toBeFocused()
+  await page.getByRole('button', { name: 'Переместить действие 3 выше' }).click()
+  await expect(page.getByRole('button', { name: 'Переместить действие 2 выше' })).toBeFocused()
   expect((await stepTexts(page))[1]).toBe('Положите пакетик в кружку.')
   await stepFields(page).nth(1).focus()
   await page.keyboard.press('Alt+ArrowDown')
@@ -73,7 +73,7 @@ test('создание, перестановка, сохранение и пуб
   ])
 
   // Удаление и возврат шага
-  await page.getByRole('button', { name: 'Удалить шаг 5' }).click()
+  await page.getByRole('button', { name: 'Удалить действие 5' }).click()
   await expect(stepFields(page)).toHaveCount(4)
   await page.getByRole('button', { name: 'Вернуть' }).click()
   await expect(stepFields(page)).toHaveCount(5)
@@ -88,9 +88,9 @@ test('создание, перестановка, сохранение и пуб
   expect((await stepTexts(page))[4]).toBe('Добавьте дольку лимона.')
 
   // Ошибка валидации: пустой шаг
-  await page.getByRole('button', { name: 'Добавить шаг' }).click()
+  await page.getByRole('button', { name: 'Добавить действие' }).click()
   await page.getByRole('button', { name: /^Опубликовать/ }).first().click()
-  await expect(page.getByText('Шаг 6 пустой. Заполните его или удалите.').first()).toBeVisible()
+  await expect(page.getByText('Действие 6 пустое. Заполните его или удалите.').first()).toBeVisible()
   await expect(stepFields(page).nth(5)).toBeFocused()
   await shot(page, '03-editor-validation')
   await page.keyboard.press('Backspace')
@@ -123,7 +123,7 @@ test('создание, перестановка, сохранение и пуб
   await page.getByRole('link', { name: /Версия 1/ }).click()
   // Дожидаемся страницы версии 1, иначе текст «Было: …» версии 2 даёт ложное совпадение.
   await expect(page.getByRole('heading', { level: 2, name: 'Версия 1' })).toBeVisible()
-  await expect(page.getByText('Шаг 5. Добавьте дольку лимона.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Действие 5. Добавьте дольку лимона.', { exact: true })).toBeVisible()
   await expect(page.getByText('Добавьте одну тонкую дольку лимона.')).toHaveCount(0)
 
   // Библиотека показывает обе версии

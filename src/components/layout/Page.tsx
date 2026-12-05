@@ -52,7 +52,7 @@ export function PageHeader({
           <h1
             id="page-title"
             tabIndex={-1}
-            className="text-2xl font-semibold tracking-[-0.03em] wrap-anywhere outline-none sm:text-3xl"
+            className="display-title wrap-anywhere outline-none"
           >
             {title}
           </h1>

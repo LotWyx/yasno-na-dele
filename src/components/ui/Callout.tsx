@@ -5,7 +5,7 @@ import { IconAlert, IconInfo } from './icons'
 export type CalloutTone = 'info' | 'warning' | 'danger'
 
 const tones: Record<CalloutTone, string> = {
-  info: 'border-line bg-paper text-ink-soft [&_[data-callout-icon]]:text-brand',
+  info: 'border-line bg-paper text-ink-soft [&_[data-callout-icon]]:text-brand-strong',
   warning: 'border-amber-line bg-amber-tint text-amber-ink',
   danger: 'border-red-line bg-red-tint text-red-ink',
 }
@@ -23,6 +23,7 @@ export function Callout({
   id,
   className,
   icon,
+  ...data
 }: {
   tone?: CalloutTone
   title?: ReactNode
@@ -32,9 +33,12 @@ export function Callout({
   id?: string
   className?: string
   icon?: ReactNode
+  /** Метки data-* для тестов и сценариев (например, data-backup-result): передаются как есть. */
+  [data: `data-${string}`]: string | boolean | undefined
 }) {
   return (
     <div
+      {...data}
       role={role}
       id={id}
       tabIndex={id ? -1 : undefined}

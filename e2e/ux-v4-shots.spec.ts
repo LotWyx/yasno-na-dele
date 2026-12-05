@@ -99,8 +99,8 @@ for (const { width, height } of sizes) {
 
     // Редактор черновика и окно публикации.
     await page.goto(`/#/instructions/${id}/edit`)
-    await expect(page.getByRole('textbox', { name: /^Шаг 1 из/ })).toBeVisible()
-    await page.getByRole('textbox', { name: /^Шаг 2 из/ }).fill('Очистите банан от кожуры полностью.')
+    await expect(page.getByRole('textbox', { name: /^Действие 1 из/ })).toBeVisible()
+    await page.getByRole('textbox', { name: /^Действие 2 из/ }).fill('Очистите банан от кожуры полностью.')
     await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
     await snap(page, width, '11-editor', false)
     await snap(page, width, '11a-editor-full')
@@ -136,12 +136,12 @@ for (const { width, height } of sizes) {
     await page.goto('/')
     await page.getByRole('button', { name: /(Создать|Новая) инструкц/ }).filter({ visible: true }).first().click()
     await page.getByLabel('Название').fill('Чай с лимоном')
-    await page.getByRole('textbox', { name: /^Шаг 1 из/ }).fill('Налейте воду в чайник.')
+    await page.getByRole('textbox', { name: /^Действие 1 из/ }).fill('Налейте воду в чайник.')
     await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
     await snap(page, width, '16-editor-new', false)
     await page.goto('/')
     await page.getByRole('button', { name: /(Создать|Новая) инструкц/ }).filter({ visible: true }).first().click()
-    await page.getByRole('textbox', { name: /^Шаг 1 из/ }).fill('Шаг без названия инструкции.')
+    await page.getByRole('textbox', { name: /^Действие 1 из/ }).fill('Шаг без названия инструкции.')
     await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -154,14 +154,14 @@ for (const { width, height } of sizes) {
     await tour.page.getByRole('button', { name: 'Пройти знакомство' }).click()
     // Знакомство — spotlight-слой (подробные снимки — e2e/spotlight-tour.spec.ts).
     const card = tour.page.locator('dialog[data-spotlight] [data-tour-card][aria-busy="false"]')
-    await expect(card.getByText('Шаг 1 из 7')).toBeVisible()
+    await expect(card.getByText('Этап 1 из 7')).toBeVisible()
     await snap(tour.page, width, '18-tour-1', false)
     await card.getByRole('button', { name: 'Далее' }).click()
-    await expect(card.getByText('Шаг 2 из 7')).toBeVisible()
+    await expect(card.getByText('Этап 2 из 7')).toBeVisible()
     await snap(tour.page, width, '19-tour-2-trial', false)
     for (let n = 3; n <= 6; n++) {
       await card.getByRole('button', { name: 'Далее' }).click()
-      await expect(card.getByText(`Шаг ${n} из 7`)).toBeVisible()
+      await expect(card.getByText(`Этап ${n} из 7`)).toBeVisible()
     }
     await snap(tour.page, width, '20-tour-6-compare', false)
     await card.getByRole('button', { name: 'Пропустить' }).click()

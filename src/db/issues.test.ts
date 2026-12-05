@@ -178,7 +178,8 @@ describe('схема 3', () => {
     const upgraded = new YasnoDatabase(name)
     expect(await upgraded.instructions.toArray()).toEqual([record])
     expect(await upgraded.issues.count()).toBe(0)
-    expect(upgraded.verno).toBe(3)
+    // Текущая схема — 5 (изображения); миграции 3 → 4 → 5 проверяются в media.test.ts.
+    expect(upgraded.verno).toBe(5)
     await upgraded.delete()
   })
 })

@@ -64,7 +64,7 @@ export function TrialsPage({ id }: { id: string }) {
         section="trials"
         context={context}
         title="Испытания"
-        lead="Наставник проходит инструкцию вместе с участником и после каждого шага отмечает, что увидел. Оценивается текст, а не человек."
+        lead="Наставник проходит инструкцию вместе с участником и после каждого действия отмечает, что увидел. Проверяется текст инструкции, а не человек."
         actions={
           running ? (
             <ButtonLink href={paths.trial(running.id)} variant="primary" icon={<IconPlay size={18} />}>
@@ -134,7 +134,7 @@ export function TrialsPage({ id }: { id: string }) {
                               </Badge>
                             ) : difficult > 0 ? (
                               <Badge tone="marker">
-                                Затруднения на {difficult} {plural(difficult, ['шаге', 'шагах', 'шагах'])}
+                                Затруднения в {difficult} {plural(difficult, ['действии', 'действиях', 'действиях'])}
                               </Badge>
                             ) : (
                               <Badge>Без затруднений</Badge>
@@ -160,13 +160,13 @@ export function TrialsPage({ id }: { id: string }) {
           </h2>
           <ol className="grid list-decimal gap-1.5 pl-5">
             <li>Наставник открывает инструкцию на телефоне — на этом устройстве или загрузив файл на своём.</li>
-            <li>Участник выполняет шаги, наставник после каждого отмечает, что увидел.</li>
+            <li>Участник выполняет действия по порядку. Наставник после каждого отмечает, что увидел.</li>
             <li>Причины и заметки — по желанию. Имена, диагнозы и другие личные сведения не записывайте.</li>
             <li>После завершения отметки попадают в замечания. С другого устройства их передают файлом.</li>
           </ol>
           <a
             href={paths.exportData(id)}
-            className="inline-flex min-h-11 w-fit items-center gap-1 font-semibold text-brand underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 w-fit items-center gap-1 font-semibold text-brand-strong underline-offset-4 hover:underline"
           >
             Передать наставнику файлом
             <IconChevronRight size={16} />

@@ -19,6 +19,11 @@ const ComparePage = lazy(() => import('../pages/ComparePage').then((m) => ({ def
 const ExportPage = lazy(() => import('../pages/ExportPage').then((m) => ({ default: m.ExportPage })))
 const TrialsPage = lazy(() => import('../pages/TrialsPage').then((m) => ({ default: m.TrialsPage })))
 const ImportPage = lazy(() => import('../pages/ImportPage').then((m) => ({ default: m.ImportPage })))
+const PrintInstructionPage = lazy(() =>
+  import('../pages/PrintInstructionPage').then((m) => ({ default: m.PrintInstructionPage })),
+)
+const ReportPage = lazy(() => import('../pages/ReportPage').then((m) => ({ default: m.ReportPage })))
+const DataPage = lazy(() => import('../pages/DataPage').then((m) => ({ default: m.DataPage })))
 
 const titles: Record<Route['name'], string> = {
   library: 'Инструкции',
@@ -29,6 +34,9 @@ const titles: Record<Route['name'], string> = {
   trials: 'Испытания',
   compare: 'Сравнение версий',
   export: 'Сохранить в файл',
+  print: 'Распечатать инструкцию',
+  report: 'Отчёт для печати',
+  data: 'Данные и резервные копии',
   import: 'Загрузить файл',
   trial: 'Испытание',
   'not-found': 'Страница не найдена',
@@ -71,11 +79,17 @@ export function App() {
       )}
       {status === 'error' && (
         <div role="alert" className="mx-auto grid max-w-xl gap-4 px-4 py-12 sm:px-6">
-          <h1 className="text-2xl font-semibold">Не удалось открыть локальное хранилище</h1>
+          <h1 className="text-2xl font-semibold">Не удалось открыть данные в этом браузере</h1>
           <p className="text-ink-soft">
-            Браузер не дал доступ к IndexedDB. Так бывает в приватном режиме или при запрете хранения данных для
-            сайтов. Подробности: {error}
+            Браузер не дал доступ к хранилищу данных. Так бывает в приватном режиме или если сайтам запрещено хранить
+            данные. Проверьте настройки браузера и нажмите «Попробовать снова».
           </p>
+          {error && (
+            <details className="text-sm text-ink-muted">
+              <summary className="min-h-11 cursor-pointer content-center">Технические сведения</summary>
+              <p className="wrap-anywhere">{error}</p>
+            </details>
+          )}
           <div>
             <Button variant="primary" onClick={() => void init()}>
               Попробовать снова
@@ -151,6 +165,12 @@ function RouteView({ route }: { route: Route }) {
       return <ComparePage key={route.id} id={route.id} from={route.from} to={route.to} />
     case 'export':
       return <ExportPage key={route.id} id={route.id} />
+    case 'print':
+      return <PrintInstructionPage key={route.id} id={route.id} versionNumber={route.version} />
+    case 'report':
+      return <ReportPage key={route.id} id={route.id} from={route.from} to={route.to} />
+    case 'data':
+      return <DataPage />
     case 'import':
       return <ImportPage />
     case 'trial':

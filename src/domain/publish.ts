@@ -1,7 +1,8 @@
-import { computeVersionChecksum } from './checksum'
+import { CURRENT_INTEGRITY, computeVersionChecksum } from './checksum'
 import { diffContent } from './diff'
 import { duplicateStepPositions, normalizeText } from './draft'
 import { createId } from './ids'
+import { MEDIA_LIMITS } from './media'
 import { LIMITS, instructionVersionSchema, type Draft, type InstructionVersion } from './types'
 
 export type PublishProblem = {
@@ -14,10 +15,17 @@ export type PublishProblem = {
     | 'step-empty'
     | 'step-too-long'
     | 'duplicate-step-id'
+    | 'image-alt-empty'
+    | 'image-alt-too-long'
     | 'no-changes'
   message: string
   /** Поле, к которому относится проблема — чтобы перевести на него фокус. */
-  target: { kind: 'title' } | { kind: 'description' } | { kind: 'step'; stepId: string } | { kind: 'steps' }
+  target:
+    | { kind: 'title' }
+    | { kind: 'description' }
+    | { kind: 'step'; stepId: string }
+    | { kind: 'image-alt'; stepId: string }
+    | { kind: 'steps' }
 }
 
 /** Проверяет черновик перед публикацией. Пустой список — можно публиковать. */
@@ -51,15 +59,31 @@ export function validateDraftForPublish(
     if (text === '') {
       problems.push({
         code: 'step-empty',
-        message: `Шаг ${index + 1} пустой. Заполните его или удалите.`,
+        message: `Действие ${index + 1} пустое. Заполните его или удалите.`,
         target: { kind: 'step', stepId: step.stepId },
       })
     } else if (text.length > LIMITS.stepTextMax) {
       problems.push({
         code: 'step-too-long',
-        message: `Шаг ${index + 1} длиннее ${LIMITS.stepTextMax} символов. Разделите его на два шага.`,
+        message: `Действие ${index + 1} длиннее ${LIMITS.stepTextMax} символов. Разделите его на два действия.`,
         target: { kind: 'step', stepId: step.stepId },
       })
+    }
+    if (step.image) {
+      const alt = normalizeText(step.image.alt)
+      if (alt === '') {
+        problems.push({
+          code: 'image-alt-empty',
+          message: `У изображения в действии ${index + 1} нет описания. Опишите, что на нём видно: так действие поймут и те, кто не видит изображение.`,
+          target: { kind: 'image-alt', stepId: step.stepId },
+        })
+      } else if (alt.length > MEDIA_LIMITS.altMax) {
+        problems.push({
+          code: 'image-alt-too-long',
+          message: `Описание изображения в действии ${index + 1} длиннее ${MEDIA_LIMITS.altMax} символов. Сократите его.`,
+          target: { kind: 'image-alt', stepId: step.stepId },
+        })
+      }
     }
   })
 
@@ -69,7 +93,7 @@ export function validateDraftForPublish(
   if (repeated.length > 0) {
     problems.push({
       code: 'duplicate-step-id',
-      message: `У шагов ${repeated.map((i) => i + 1).join(', ')} тот же внутренний идентификатор, что и у шага выше: черновик повреждён. Разделите повторяющиеся шаги и опубликуйте снова.`,
+      message: `У действий ${repeated.map((i) => i + 1).join(', ')} тот же внутренний идентификатор, что и у действия выше: черновик повреждён. Разделите повторяющиеся действия и опубликуйте снова.`,
       target: { kind: 'steps' },
     })
   }
@@ -77,13 +101,13 @@ export function validateDraftForPublish(
   if (draft.steps.length < LIMITS.stepsMin) {
     problems.push({
       code: 'too-few-steps',
-      message: `Нужно не меньше ${LIMITS.stepsMin} шагов.`,
+      message: `Нужно не меньше ${LIMITS.stepsMin} действий.`,
       target: { kind: 'steps' },
     })
   } else if (draft.steps.length > LIMITS.stepsMax) {
     problems.push({
       code: 'too-many-steps',
-      message: `Не больше ${LIMITS.stepsMax} шагов в одной инструкции.`,
+      message: `Не больше ${LIMITS.stepsMax} действий в одной инструкции.`,
       target: { kind: 'steps' },
     })
   }
@@ -141,7 +165,11 @@ export function buildVersion(
       stepId: step.stepId,
       order,
       text: normalizeText(step.text),
+      ...(step.image
+        ? { image: { assetId: step.image.assetId, contentHash: step.image.contentHash, alt: normalizeText(step.image.alt) } }
+        : {}),
     })),
+    integrity: CURRENT_INTEGRITY,
   }
   const version = instructionVersionSchema.parse({
     ...content,

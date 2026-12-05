@@ -1,4 +1,4 @@
-import { isVersionIntact } from '../domain/checksum'
+import { isVersionIntact, versionAssetIds } from '../domain/checksum'
 import { createEmptyDraft, draftFromVersion, isDraftBlank, normalizeText, sameDraftContent } from '../domain/draft'
 import { createId, nowIso } from '../domain/ids'
 import { buildVersion, deepFreeze } from '../domain/publish'
@@ -15,6 +15,7 @@ import {
 import { issueSchema, type Issue } from '../domain/issues'
 import { trialSessionSchema, validateTrialRecord, type TrialSession } from '../domain/trial'
 import type { YasnoDatabase } from './database'
+import { assertImagesPresent, checkStepImages, MediaUnavailableError } from './media'
 
 export type LibrarySnapshot = {
   instructions: Instruction[]
@@ -32,6 +33,11 @@ export type LibrarySnapshot = {
   issues: Issue[]
   /** id версий, у которых контрольная сумма не совпала с содержимым. */
   tamperedVersionIds: Set<string>
+  /**
+   * id версий, у которых нет хотя бы одного изображения в этом браузере (например, загружена
+   * не вся часть файла). Такая версия не считается готовой: испытание по ней не начинается.
+   */
+  mediaMissingVersionIds: Set<string>
   /** Записи, которые не прошли проверку схемы и не показаны. */
   invalidRecords: number
 }
@@ -86,12 +92,14 @@ export class NotFoundError extends Error {
 }
 
 export async function loadLibrary(db: YasnoDatabase): Promise<LibrarySnapshot> {
-  const [rawInstructions, rawVersions, rawDrafts, rawSessions, rawIssues] = await Promise.all([
+  const [rawInstructions, rawVersions, rawDrafts, rawSessions, rawIssues, mediaKeys] = await Promise.all([
     db.instructions.toArray(),
     db.versions.toArray(),
     db.drafts.toArray(),
     db.sessions.toArray(),
     db.issues.toArray(),
+    // Только ключи: сами изображения в снимок не читаются.
+    db.media.toCollection().primaryKeys(),
   ])
   let invalidRecords = 0
   const keepValid = <T>(items: unknown[], parse: (value: unknown) => { success: boolean; data?: T }) =>
@@ -114,6 +122,10 @@ export async function loadLibrary(db: YasnoDatabase): Promise<LibrarySnapshot> {
   const issues = keepValid(rawIssues, (v) => issueSchema.safeParse(v))
 
   const tamperedVersionIds = new Set(versions.filter((v) => !isVersionIntact(v)).map((v) => v.id))
+  const mediaIds = new Set(mediaKeys)
+  const mediaMissingVersionIds = new Set(
+    versions.filter((v) => versionAssetIds(v).some((assetId) => !mediaIds.has(assetId))).map((v) => v.id),
+  )
   // Тот же контракт целостности, что при открытии испытания: списки и замечания не опираются на повреждённое.
   const versionById = new Map(versions.map((v) => [v.id, v]))
   const instructionIds = new Set(instructions.map((i) => i.id))
@@ -125,7 +137,17 @@ export async function loadLibrary(db: YasnoDatabase): Promise<LibrarySnapshot> {
       })
       .map((s) => s.id),
   )
-  return { instructions, versions, drafts, sessions, corruptSessionIds, issues, tamperedVersionIds, invalidRecords }
+  return {
+    instructions,
+    versions,
+    drafts,
+    sessions,
+    corruptSessionIds,
+    issues,
+    tamperedVersionIds,
+    mediaMissingVersionIds,
+    invalidRecords,
+  }
 }
 
 async function versionsOf(db: YasnoDatabase, instructionId: string): Promise<InstructionVersion[]> {
@@ -233,7 +255,7 @@ export async function recreateInstruction(
     instructionId: id,
     title: content.title,
     description: content.description,
-    steps: content.steps.map((step) => ({ stepId: step.stepId, text: step.text })),
+    steps: content.steps.map((step) => ({ stepId: step.stepId, text: step.text, ...(step.image ? { image: step.image } : {}) })),
     baseVersionId: null,
     revision: 0,
     updatedAt: now,
@@ -278,7 +300,11 @@ export async function openDraft(db: YasnoDatabase, instructionId: string): Promi
  */
 export async function publishDraft(db: YasnoDatabase, confirmed: Draft): Promise<InstructionVersion> {
   const instructionId = confirmed.instructionId
-  return db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
+  // Изображения проверяются полностью (пересчёт SHA-256) до транзакции: внутри неё сторонние
+  // асинхронные вызовы недопустимы. В транзакции — повторная сверка наличия и хеша записей.
+  const mediaProblems = await checkStepImages(db, confirmed.steps)
+  if (mediaProblems.length > 0) throw new MediaUnavailableError(mediaProblems)
+  return db.transaction('rw', [db.instructions, db.drafts, db.versions, db.media], async () => {
     const instruction = await db.instructions.get(instructionId)
     if (!instruction) throw new DraftConflictError('instruction-gone', null)
     const raw = await db.drafts.get(instructionId)
@@ -290,10 +316,13 @@ export async function publishDraft(db: YasnoDatabase, confirmed: Draft): Promise
     const latest = (await versionsOf(db, instructionId)).at(-1) ?? null
     if (draft.baseVersionId !== (latest?.id ?? null)) throw new StaleDraftError()
 
+    await assertImagesPresent(db, draft.steps)
     const version = buildVersion(draft, latest, latest?.number ?? 0, nowIso())
     // add(), а не put(): существующую запись перезаписать нельзя.
     await db.versions.add(version)
     await db.drafts.delete(instructionId)
+    // Изображения не удаляются: фото, убранное из черновика, может понадобиться кнопке «Вернуть»
+    // или незавершённой загрузке файла. См. «Автоматической уборки изображений нет» в db/media.ts.
     await db.instructions.put({
       ...instruction,
       title: version.title,
@@ -304,9 +333,47 @@ export async function publishDraft(db: YasnoDatabase, confirmed: Draft): Promise
   })
 }
 
-/** Удаляет черновик. Если опубликованных версий нет, удаляется и сама инструкция. */
+export type PublishFailureState =
+  /** Черновик в базе — ровно тот, что подтверждали: ничего не потеряно, можно повторить. */
+  | { kind: 'draft-kept' }
+  /** Черновика нет, а последняя версия новее той, от которой он начат: версия уже опубликована. */
+  | { kind: 'published'; number: number }
+  /** Проверить не удалось или в базе другое состояние. */
+  | { kind: 'unknown' }
+
+/**
+ * Что в базе после неудачной публикации. Нужна, чтобы сообщение пользователю говорило правду:
+ * «черновик сохранён» — только если это подтверждено чтением из базы. Только чтение.
+ */
+export async function checkAfterFailedPublish(db: YasnoDatabase, confirmed: Draft): Promise<PublishFailureState> {
+  try {
+    return await db.transaction('r', db.drafts, db.versions, async () => {
+      const raw = await db.drafts.get(confirmed.instructionId)
+      if (raw) {
+        const parsed = draftSchema.safeParse(raw)
+        // Сверяется содержимое, а не номер ревизии: на экране ревизия может отставать от записанной,
+        // а «черновик сохранён» означает ровно одно — в базе тот же текст, что на экране.
+        return parsed.success && sameDraftContent(parsed.data, confirmed)
+          ? { kind: 'draft-kept' as const }
+          : { kind: 'unknown' as const }
+      }
+      const latest = (await versionsOf(db, confirmed.instructionId)).at(-1)
+      if (latest && latest.id !== confirmed.baseVersionId) {
+        return { kind: 'published' as const, number: latest.number }
+      }
+      return { kind: 'unknown' as const }
+    })
+  } catch {
+    return { kind: 'unknown' }
+  }
+}
+
+/**
+ * Удаляет черновик. Если опубликованных версий нет, удаляется и сама инструкция.
+ * Изображения черновика остаются в браузере: их можно удалить на странице «Данные».
+ */
 export async function discardDraft(db: YasnoDatabase, instructionId: string): Promise<'draft' | 'instruction'> {
-  return db.transaction('rw', db.instructions, db.drafts, db.versions, async () => {
+  return db.transaction('rw', [db.instructions, db.drafts, db.versions], async () => {
     const latest = (await versionsOf(db, instructionId)).at(-1)
     if (!latest) {
       await db.drafts.delete(instructionId)
@@ -322,7 +389,11 @@ export async function discardDraft(db: YasnoDatabase, instructionId: string): Pr
   })
 }
 
-/** Удаляет инструкцию вместе со всеми версиями, черновиком, испытаниями и задачами. */
+/**
+ * Удаляет инструкцию вместе со всеми версиями, черновиком, испытаниями и задачами.
+ * Изображения не удаляются автоматически: правки с этими фото могут оставаться на экране в другой
+ * вкладке (и сохраниться как новая инструкция). Неиспользуемые изображения удаляются на странице «Данные».
+ */
 export async function deleteInstruction(db: YasnoDatabase, instructionId: string): Promise<void> {
   await db.transaction('rw', [db.instructions, db.drafts, db.versions, db.sessions, db.issues], async () => {
     await db.issues.where('instructionId').equals(instructionId).delete()

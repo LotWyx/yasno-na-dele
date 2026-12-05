@@ -259,13 +259,13 @@ function RunningTrial({ trial, session, version }: { trial: Trial; session: Tria
               <h1
                 id="page-title"
                 tabIndex={-1}
-                className="text-2xl font-semibold tracking-[-0.03em] hyphens-auto wrap-anywhere outline-none sm:text-3xl"
+                className="display-title hyphens-auto wrap-anywhere outline-none"
               >
                 Проверка перед завершением
               </h1>
               <p className="text-ink-soft sm:text-lg">
                 Отмечено {summary.marked} из {summary.total}.
-                {summary.unmarked > 0 && ` Без отметки: ${countSteps(summary.unmarked)}.`} Нажмите на шаг, чтобы
+                {summary.unmarked > 0 && ` Без отметки: ${countSteps(summary.unmarked)}.`} Нажмите на действие, чтобы
                 исправить отметку.
               </p>
             </div>
@@ -291,7 +291,7 @@ function RunningTrial({ trial, session, version }: { trial: Trial; session: Tria
       {/* Нижняя панель: всегда два крупных действия. На широком экране — под колонкой выбора. */}
       <nav
         ref={trackBottomBar}
-        aria-label="Шаги испытания"
+        aria-label="Переход по действиям испытания"
         className="fixed inset-x-0 bottom-0 z-30 bg-paper px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-bar)] sm:px-6 lg:px-10"
       >
         <div className={cx('mx-auto flex max-w-[72rem]', view === 'step' ? 'lg:justify-end' : 'lg:justify-center')}>
@@ -320,7 +320,7 @@ function RunningTrial({ trial, session, version }: { trial: Trial; session: Tria
                   disabled={finishing}
                   className={navButton}
                 >
-                  К шагам
+                  К действиям
                 </Button>
                 <Button
                   variant="primary"
@@ -340,7 +340,7 @@ function RunningTrial({ trial, session, version }: { trial: Trial; session: Tria
 
       <ConfirmDialog
         open={confirmFinish}
-        title="Завершить с неотмеченными шагами?"
+        title="Завершить, не отметив все действия?"
         confirmLabel="Завершить испытание"
         busy={finishing}
         onConfirm={() => void finish()}

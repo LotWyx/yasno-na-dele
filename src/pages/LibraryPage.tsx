@@ -4,7 +4,7 @@ import { Page, PageHeader, SectionHeading } from '../components/layout/Page'
 import { Button } from '../components/ui/Button'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { cx } from '../components/ui/cx'
-import { IconPlus, IconRoute, IconSearch } from '../components/ui/icons'
+import { IconImage, IconPlus, IconRoute, IconSearch } from '../components/ui/icons'
 import { db } from '../db/database'
 import { sortSummaries, summarize, type InstructionSummary } from '../domain/summary'
 import { loadDemo, removeDemo } from '../features/demo/demo'
@@ -29,7 +29,7 @@ export function LibraryPage() {
   const { mine, demo } = useMemo(() => {
     if (!snapshot) return { mine: [], demo: [] }
     const all = snapshot.instructions.map((i) =>
-      summarize(i, snapshot.versions, snapshot.drafts, snapshot.tamperedVersionIds),
+      summarize(i, snapshot.versions, snapshot.drafts, snapshot.tamperedVersionIds, snapshot.mediaMissingVersionIds),
     )
     return {
       mine: sortSummaries(all.filter((s) => s.instruction.origin === 'user')),
@@ -81,7 +81,7 @@ export function LibraryPage() {
       {mine.length > 0 && (
         <PageHeader
           title="Инструкции"
-          lead="Пишите пошаговые инструкции, проверяйте их на деле и уточняйте там, где возникли затруднения."
+          lead="Пишите инструкции, проверяйте их на деле и уточняйте там, где возникли затруднения."
           actions={
             // На широком экране это действие всегда под рукой в верхней строке.
             <Button
@@ -213,7 +213,7 @@ function FilterSwitch({
 }
 
 const textLink =
-  'inline-flex min-h-11 items-center rounded-sm font-semibold text-brand underline decoration-1 underline-offset-4 hover:text-brand-strong hover:decoration-2'
+  'inline-flex min-h-11 items-center rounded-sm font-semibold text-brand-strong underline decoration-1 underline-offset-4 hover:text-brand-strong hover:decoration-2'
 
 function TextButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: string }) {
   return (
@@ -278,9 +278,9 @@ function Welcome({
 }) {
   const { start, busy } = useStartTour()
   const cycle = [
-    ['Напишите шаги', 'Одно действие в шаге. Можно вставить готовый список.'],
-    ['Опубликуйте версию', 'Текст фиксируется — по нему проводят испытание.'],
-    ['Проведите испытание', 'Наставник на телефоне отмечает, как прошёл каждый шаг.'],
+    ['Запишите действия', 'По одному действию в строке. Можно вставить готовый список.'],
+    ['Опубликуйте версию', 'Текст фиксируется. По нему проводят испытание.'],
+    ['Проведите испытание', 'Наставник на телефоне отмечает, как прошло каждое действие.'],
     ['Уточните и проверьте снова', 'Правки выходят новой версией, её снова испытывают.'],
   ] as const
   return (
@@ -295,8 +295,8 @@ function Welcome({
             Проверяйте инструкции на деле — и делайте их понятнее
           </h1>
           <p className="max-w-[52ch] text-[1.0625rem] text-ink-soft sm:text-lg">
-            Наставник отмечает, на каком шаге человеку понадобилась подсказка. Вы видите, какую формулировку уточнить,
-            выпускаете новую версию и проверяете снова. Оценивается текст, а не человек.
+            Наставник отмечает, в каком действии человеку понадобилась подсказка. Вы видите, какую формулировку уточнить,
+            выпускаете новую версию и проверяете снова. Проверяется текст инструкции, а не человек.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
             <Button
@@ -363,12 +363,12 @@ function Specimen() {
       <div className="surface grid gap-0 overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3 text-xs text-ink-muted">
           <span className="font-semibold text-ink">Фруктовый десерт</span>
-          <span>шаг 3 из 5</span>
+          <span>действие 3 из 5</span>
         </div>
         <ol className="step-rail grid gap-0 px-5 py-4 [--rail-start:1.5rem]">
           <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3.5 pb-5">
             <span className="margin-number mt-0.5" data-mark="true">
-              <span className="sr-only">Версия 1, шаг </span>3
+              <span className="sr-only">Версия 1, действие </span>3
             </span>
             <div className="grid gap-1.5">
               <p className="text-xs font-semibold text-ink-muted">Версия 1</p>
@@ -383,11 +383,15 @@ function Specimen() {
           </li>
           <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3.5">
             <span className="margin-number mt-0.5" data-mark="change">
-              <span className="sr-only">Версия 2, шаг </span>3
+              <span className="sr-only">Версия 2, действие </span>3
             </span>
             <div className="grid gap-1.5">
               <p className="text-xs font-semibold text-brand-strong">Версия 2 — уточнено</p>
-              <p className="text-[1.0625rem] leading-snug">Разрежьте банан столовым ножом на кружочки толщиной с палец.</p>
+              <p className="text-[1.0625rem] leading-snug">Нарежьте банан кружочками толщиной примерно 1 сантиметр.</p>
+              <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+                <IconImage size={16} className="shrink-0 text-brand-strong" />
+                Добавлено изображение
+              </p>
               <p className="text-sm font-semibold text-ink-soft">Затруднение в 0 из 3 испытаний</p>
             </div>
           </li>

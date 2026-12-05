@@ -9,21 +9,11 @@ import { TRANSFER_MAX_LABEL, TransferFileError, type TransferFile, type Transfer
 import { InstructionFrame } from '../features/instructions/InstructionFrame'
 import { useInstructionContext } from '../features/instructions/useInstructionContext'
 import { plural } from '../features/instructions/format'
+import { IconImage } from '../components/ui/icons'
 import { useLibrary } from '../stores/libraryStore'
 import { toast } from '../stores/toastStore'
+import { download } from '../features/persistence/download'
 import { NotFoundPage } from './NotFoundPage'
-
-/** Скачивание без сервера: файл собирается в памяти и сохраняется браузером. */
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 export function ExportPage({ id }: { id: string }) {
   const snapshot = useLibrary((s) => s.snapshot)
@@ -50,6 +40,13 @@ export function ExportPage({ id }: { id: string }) {
       issues: snapshot.issues.filter((i) => i.instructionId === id).length,
       draft: snapshot.drafts.some((d) => d.instructionId === id),
       tampered: snapshot.versions.some((v) => v.instructionId === id && snapshot.tamperedVersionIds.has(v.id)),
+      // Изображения шагов всех версий: каждое попадает в файл один раз.
+      images: new Set(
+        snapshot.versions
+          .filter((v) => v.instructionId === id)
+          .flatMap((v) => v.steps.flatMap((step) => (step.image ? [step.image.assetId] : []))),
+      ).size,
+      mediaMissing: snapshot.versions.some((v) => v.instructionId === id && snapshot.mediaMissingVersionIds.has(v.id)),
     }
   }, [snapshot, id])
 
@@ -168,6 +165,21 @@ export function ExportPage({ id }: { id: string }) {
           </div>
         )}
 
+        {data.images > 0 && (
+          <p className="flex items-start gap-2 text-sm text-ink-soft" data-export-images>
+            <IconImage size={18} className="mt-0.5 shrink-0 text-brand-strong" />
+            <span>
+              {data.images} {plural(data.images, ['изображение', 'изображения', 'изображений'])} войдут в файл вместе с
+              текстом. На другом устройстве действия будут выглядеть так же. Если файл превысит {TRANSFER_MAX_LABEL}, приложение
+              разделит его на части: сначала части с изображениями.
+            </span>
+          </p>
+        )}
+        {data.mediaMissing && (
+          <Callout tone="danger" role="alert" title="В этом браузере нет изображений одной из версий">
+            <p>Без них файл был бы неполным, поэтому он не сохранится. Загрузите недостающие части файла или опубликуйте новую версию с изображениями.</p>
+          </Callout>
+        )}
         {data.tampered && (
           <Callout tone="danger" role="alert" title="Текст одной из версий изменён в обход приложения">
             <p>Такой файл другое устройство не примет. Опубликуйте новую версию и сохраните файл заново.</p>
@@ -185,14 +197,18 @@ export function ExportPage({ id }: { id: string }) {
               Набор большой: частей — {parts.length}
             </h2>
             <p className="text-ink-soft">
-              Каждая часть не больше {TRANSFER_MAX_LABEL} и содержит испытания целиком, ничего не обрезано. Сохраните все
-              части. На другом устройстве откройте приложение и загрузите их по порядку: часть 1, затем 2 и так далее.
+              Каждая часть не больше {TRANSFER_MAX_LABEL}; испытания и изображения в ней целиком, ничего не обрезано. Сохраните
+              все части. На другом устройстве загрузите их по порядку: часть 1, затем 2 и так далее. Версии появятся, когда
+              загружены все части с изображениями.
             </p>
             <ol className="grid gap-2">
               {parts.map((file, i) => (
                 <li key={file.name} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-sm text-ink-soft">
-                    Испытаний: {file.bundle.sessions.length}, {(file.bytes / 1024 / 1024).toFixed(1).replace('.', ',')} МБ
+                    {file.bundle.media.length > 0
+                      ? `Изображений: ${file.bundle.media.length}`
+                      : `Испытаний: ${file.bundle.sessions.length}`}
+                    , {(file.bytes / 1024 / 1024).toFixed(1).replace('.', ',')} МБ
                     {savedParts.has(i) && ' — сохранена'}
                   </span>
                   <Button
@@ -247,7 +263,7 @@ function TransferSteps({ kind }: { kind: TransferKind }) {
       <h2 id="transfer-heading" className="font-semibold text-ink">
         Как передать
       </h2>
-      <ol className="grid list-decimal gap-2 pl-5 marker:font-semibold marker:text-brand">
+      <ol className="grid list-decimal gap-2 pl-5 marker:font-semibold marker:text-brand-strong">
         {steps.map((step) => (
           <li key={step}>{step}</li>
         ))}

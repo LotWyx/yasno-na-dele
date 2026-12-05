@@ -55,7 +55,7 @@ export function TourPopover({
           {progress && (
             <>
               <p className="text-[0.8125rem] font-semibold text-brand-strong tabular-nums">
-                Шаг {progress.index + 1} из {progress.total}
+                Этап {progress.index + 1} из {progress.total}
               </p>
               <span aria-hidden="true" className="flex gap-[3px]">
                 {Array.from({ length: progress.total }, (_, i) => (

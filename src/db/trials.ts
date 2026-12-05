@@ -10,6 +10,7 @@ import {
 } from '../domain/trial'
 import { instructionVersionSchema, type InstructionVersion } from '../domain/types'
 import type { YasnoDatabase } from './database'
+import { assertImagesPresent, checkStepImages, MediaUnavailableError } from './media'
 import { NotFoundError } from './repository'
 
 /**
@@ -63,7 +64,7 @@ export class TrialVersionError extends Error {
 export class TrialIntegrityError extends Error {
   readonly problems: TrialIntegrityProblem[]
   constructor(problems: TrialIntegrityProblem[]) {
-    super('Отметки испытания не соответствуют шагам версии.')
+    super('Отметки испытания не соответствуют действиям версии.')
     this.name = 'TrialIntegrityError'
     this.problems = problems
   }
@@ -112,9 +113,17 @@ export async function inspectTrial(db: YasnoDatabase, sessionId: string): Promis
 
 /** Начинает испытание опубликованной версии. Черновики испытать нельзя — у них нет версии. */
 export async function startTrial(db: YasnoDatabase, versionId: string): Promise<TrialSession> {
-  return db.transaction('rw', [db.instructions, db.versions, db.sessions], async () => {
+  // Испытание проверяет инструкцию целиком, вместе с изображениями: без них версия не готова.
+  // Полная проверка (SHA-256) — до транзакции, в транзакции — повторная сверка записей.
+  const before = instructionVersionSchema.safeParse(await db.versions.get(versionId))
+  if (before.success) {
+    const problems = await checkStepImages(db, before.data.steps)
+    if (problems.length > 0) throw new MediaUnavailableError(problems)
+  }
+  return db.transaction('rw', [db.instructions, db.versions, db.sessions, db.media], async () => {
     // Тот же контракт, что при открытии: версия цела, шаги не повторяются, инструкция существует.
     const version = await readVersion(db, versionId)
+    await assertImagesPresent(db, version.steps)
     const instruction = await db.instructions.get(version.instructionId)
     if (!instruction) throw new TrialVersionError('missing')
     const now = nowIso()

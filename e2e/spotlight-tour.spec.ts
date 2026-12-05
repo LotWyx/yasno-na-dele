@@ -165,7 +165,7 @@ test('элемент этапа не появился: понятная карт
   const g = await spotlightGeometry(page, null)
   expect(g.hole).toBeNull()
   expectCardInViewport(g, 'без цели')
-  await expect(tourCard(page)).toContainText('не доказывают эффективность')
+  await expect(tourCard(page)).toContainText('это наблюдения, а не доказательство')
   await notice.getByRole('button', { name: 'Повторить' }).click()
   await expect(notice).toContainText('Не удалось найти этот элемент', { timeout: 10_000 })
   if (process.env.SPOTLIGHT_SHOTS_DIR && test.info().project.name === 'desktop') {
@@ -180,12 +180,12 @@ test('элемент этапа не появился: понятная карт
 test('доступность: имя и описание диалога, объявление этапа, контраст текста карточки', async ({ page }) => {
   await startTour(page)
   const dialog = tourDialog(page)
-  await expect(dialog).toHaveAccessibleName('Почему этот шаг непонятен?')
+  await expect(dialog).toHaveAccessibleName('Почему это действие непонятно?')
   await expect(dialog).toHaveAccessibleDescription(/звучит просто/)
-  await expect(dialog.locator('[aria-live="polite"]')).toHaveText('Шаг 1 из 7. Почему этот шаг непонятен?')
+  await expect(dialog.locator('[aria-live="polite"]')).toHaveText('Этап 1 из 7. Почему это действие непонятно?')
   await nextButton(page).click()
   await expectStage(page, 2)
-  await expect(dialog.locator('[aria-live="polite"]')).toHaveText('Шаг 2 из 7. Как наставник отмечает затруднение')
+  await expect(dialog.locator('[aria-live="polite"]')).toHaveText('Этап 2 из 7. Как наставник отмечает затруднение')
   // Подсвеченный элемент — в странице один раз: копий для экранного диктора нет.
   expect(await page.locator(STAGE_TARGETS[2]!).count()).toBe(1)
   expect(await dialog.locator('[data-tour]').count()).toBe(0)

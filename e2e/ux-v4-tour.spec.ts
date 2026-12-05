@@ -35,7 +35,7 @@ test('знакомство проходит все 7 этапов по наст�
   await startTour(page)
   // 1. Версия 1, шаг 3.
   await expect(page).toHaveURL(/#\/instructions\/[0-9a-f-]+\/v\/1$/)
-  await expect(tourDialog(page)).toHaveAccessibleName('Почему этот шаг непонятен?')
+  await expect(tourDialog(page)).toHaveAccessibleName('Почему это действие непонятно?')
   await expect(tourCard(page)).toContainText('Разделите банан на небольшие кусочки')
   await expectSpotlightOn(page, STAGE_TARGETS[1]!, 'этап 1')
 
@@ -62,7 +62,8 @@ test('знакомство проходит все 7 этапов по наст�
   await nextButton(page).click()
   await expectStage(page, 5)
   await expect(page).toHaveURL(/\/v\/2$/)
-  await expect(tourCard(page)).toContainText('Разрежьте банан столовым ножом')
+  await expect(tourCard(page)).toContainText('Нарежьте банан кружочками толщиной примерно 1 сантиметр')
+  await expect(tourCard(page)).toContainText('добавлено изображение')
   await expectSpotlightOn(page, STAGE_TARGETS[5]!, 'этап 5')
 
   // 6. Сравнение с живыми числами и оговоркой.
@@ -72,7 +73,10 @@ test('знакомство проходит все 7 этапов по наст�
   await expect(tourCard(page)).toContainText('3 из 3')
   await expect(tourCard(page)).toContainText('0 из 3')
   await expect(tourCard(page)).toContainText('вымышленные')
-  await expect(tourCard(page)).toContainText('не доказывают эффективность')
+  await expect(tourCard(page)).toContainText('это наблюдения, а не доказательство')
+  // Этап объясняет, что изменилось и что осталось прежним.
+  await expect(tourCard(page)).toContainText('В версии 1 формулировка была менее конкретной')
+  await expect(tourCard(page)).toContainText('Версия 1 и её наблюдения остались прежними')
   await expectSpotlightOn(page, STAGE_TARGETS[6]!, 'этап 6')
 
   // 7. Финал: кнопка создания инструкции; ничего не создаётся само.
@@ -107,7 +111,7 @@ test('«Назад», перезагрузка посреди знакомств
   // Ушли на другой экран сами — затемнение снято, знакомство ждёт и не тянет обратно.
   await page.goto('/#/about')
   await expect(pausedNotice(page)).toBeVisible()
-  await expect(pausedNotice(page)).toContainText('шаг 2 из 7')
+  await expect(pausedNotice(page)).toContainText('этап 2 из 7')
   await expect(tourDialog(page)).toHaveCount(0)
   await page.waitForTimeout(500)
   await expect(page).toHaveURL(/#\/about$/)
@@ -154,7 +158,7 @@ test('пример удалён в другой вкладке: знакомст
   // Своя инструкция — она должна уцелеть.
   await page.goto('/')
   await page.getByRole('button', { name: 'Создать инструкцию' }).click()
-  await page.getByRole('textbox', { name: /^Шаг 1 из/ }).fill('Свой шаг.')
+  await page.getByRole('textbox', { name: /^Действие 1 из/ }).fill('Свой шаг.')
   await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
   await startTour(page)
   expect(await instructionCount(page)).toBe(2)
@@ -246,7 +250,7 @@ test('в примере не осталось испытаний: знакомс
   // Своя инструкция — должна уцелеть.
   await page.goto('/')
   await page.getByRole('button', { name: 'Создать инструкцию' }).click()
-  await page.getByRole('textbox', { name: /^Шаг 1 из/ }).fill('Свой шаг.')
+  await page.getByRole('textbox', { name: /^Действие 1 из/ }).fill('Свой шаг.')
   await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
   await page.goto('/')
   await page.getByRole('button', { name: 'Пройти знакомство на примере' }).click()
@@ -290,5 +294,5 @@ test('в примере не осталось испытаний: знакомс
   await expect(tourCard(page).getByRole('status')).toHaveCount(0)
   await tourCard(page).getByRole('button', { name: 'Пропустить' }).click()
   await page.goto('/')
-  await expect(page.getByText('Первый шаг: «Свой шаг.»')).toBeVisible()
+  await expect(page.getByText('Первое действие: «Свой шаг.»')).toBeVisible()
 })

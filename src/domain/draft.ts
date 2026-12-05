@@ -1,4 +1,5 @@
 import { createId } from './ids'
+import type { DraftStepImage } from './media'
 import type { Draft, DraftStep, InstructionVersion } from './types'
 
 /** Приводит текст шага к виду, в котором он будет опубликован. */
@@ -39,7 +40,11 @@ export function draftFromVersion(version: InstructionVersion, now: string): Draf
     instructionId: version.instructionId,
     title: version.title,
     description: version.description,
-    steps: version.steps.map((step) => ({ stepId: step.stepId, text: step.text })),
+    steps: version.steps.map((step) => ({
+      stepId: step.stepId,
+      text: step.text,
+      ...(step.image ? { image: { ...step.image } } : {}),
+    })),
     baseVersionId: version.id,
     revision: 0,
     updatedAt: now,
@@ -64,6 +69,21 @@ export function insertStepsAt(steps: DraftStep[], index: number, added: DraftSte
 export function updateStepText(steps: DraftStep[], stepId: string, text: string): DraftStep[] {
   return steps.map((step) => (step.stepId === stepId ? { ...step, text } : step))
 }
+
+/** Ставит, заменяет или убирает (undefined) изображение шага. */
+export function updateStepImage(steps: DraftStep[], stepId: string, image: DraftStepImage | undefined): DraftStep[] {
+  return steps.map((step) => {
+    if (step.stepId !== stepId) return step
+    if (!image) {
+      const { image: _removed, ...rest } = step
+      return rest
+    }
+    return { ...step, image }
+  })
+}
+
+const sameImage = (a: DraftStepImage | undefined, b: DraftStepImage | undefined) =>
+  a === b || (a !== undefined && b !== undefined && a.assetId === b.assetId && a.contentHash === b.contentHash && a.alt === b.alt)
 
 export function removeStep(steps: DraftStep[], stepId: string): DraftStep[] {
   return steps.filter((step) => step.stepId !== stepId)
@@ -91,7 +111,10 @@ export function sameDraftContent(
     a.title === b.title &&
     a.description === b.description &&
     a.steps.length === b.steps.length &&
-    a.steps.every((step, index) => step.stepId === b.steps[index]?.stepId && step.text === b.steps[index]?.text)
+    a.steps.every(
+      (step, index) =>
+        step.stepId === b.steps[index]?.stepId && step.text === b.steps[index]?.text && sameImage(step.image, b.steps[index]?.image),
+    )
   )
 }
 

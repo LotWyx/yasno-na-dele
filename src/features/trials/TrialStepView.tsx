@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { StepImage } from '../media/StepImage'
 import { cx } from '../../components/ui/cx'
 import { AutoTextArea } from '../../components/ui/Field'
-import { IconCheck, IconNote } from '../../components/ui/icons'
+import { IconArrowDown, IconCheck, IconNote } from '../../components/ui/icons'
 import {
   isDifficulty,
   observationFor,
   OUTCOMES,
   outcomeLabel,
   outcomeTone,
-  REASONS,
+  IMAGE_REASONS,
+  reasonsFor,
   TRIAL_LIMITS,
   type Outcome,
   type Reason,
@@ -44,6 +46,15 @@ export function TrialStepView({ session, step, steps, index, total, disabled, on
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
   const showNote = noteOpen || Boolean(observation?.note)
   const main = OUTCOMES.filter((o) => o.id !== 'not_tested')
+  const choiceId = useId()
+  const choiceRef = useRef<HTMLFieldSetElement | null>(null)
+  const goToChoice = () => {
+    const node = choiceRef.current
+    if (!node) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    node.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+    node.focus({ preventScroll: true })
+  }
 
   useEffect(() => {
     if (noteOpen) noteRef.current?.focus()
@@ -54,8 +65,8 @@ export function TrialStepView({ session, step, steps, index, total, disabled, on
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:sticky lg:top-36">
         <article className="surface grid gap-4 p-5 sm:p-7 lg:p-9" aria-labelledby="page-title">
           <h1 id="page-title" tabIndex={-1} className="flex items-baseline gap-2 outline-none">
-            <span className="sr-only">Шаг </span>
-            <span className="text-[3rem] leading-[0.9] font-semibold tracking-[-0.05em] text-brand tabular-nums lg:text-[3.5rem]">
+            <span className="sr-only">Действие </span>
+            <span className="text-[3rem] leading-[0.9] font-semibold tracking-[-0.05em] text-brand-strong tabular-nums lg:text-[3.5rem]">
               {index + 1}
             </span>
             <span className="text-base font-semibold text-ink-muted">из {total}</span>
@@ -63,14 +74,35 @@ export function TrialStepView({ session, step, steps, index, total, disabled, on
           <p className="text-[1.5rem] leading-[1.3] font-medium tracking-[-0.015em] wrap-anywhere sm:text-[1.75rem] lg:text-[2rem]">
             {step.text}
           </p>
+          {/*
+            На телефоне изображение отодвигает варианты за край экрана (V5-06): явный переход к выбору.
+            Стоит над изображением, чтобы его не закрывала нижняя панель.
+          */}
+          {step.image && !outcome && (
+            <button
+              type="button"
+              onClick={goToChoice}
+              className="-my-1 inline-flex min-h-11 items-center gap-1.5 justify-self-start text-left font-semibold text-brand-strong underline underline-offset-2 lg:hidden"
+            >
+              <IconArrowDown size={18} className="shrink-0" />
+              Выбрать, как прошло действие
+            </button>
+          )}
+          {step.image && <StepImage key={step.stepId} image={step.image} stepNumber={index + 1} size="trial" />}
         </article>
         <StepMap session={session} steps={steps} currentIndex={index} />
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
         {/* min-w-0: fieldset по умолчанию не уже содержимого — при крупном тексте он раздвигал страницу. */}
-        <fieldset className="@container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" disabled={disabled}>
-          <legend className="mb-3 text-lg font-semibold">Как прошёл шаг?</legend>
+        <fieldset
+          id={choiceId}
+          ref={choiceRef}
+          tabIndex={-1}
+          className="@container grid min-w-0 scroll-mt-4 grid-cols-[minmax(0,1fr)] gap-2 outline-none"
+          disabled={disabled}
+        >
+          <legend className="mb-3 text-lg font-semibold">Как прошло действие?</legend>
           {main.map((option) => (
             <OutcomeOption
               key={option.id}
@@ -97,7 +129,7 @@ export function TrialStepView({ session, step, steps, index, total, disabled, on
               Что затруднило? <span className="font-normal text-ink-muted">Необязательно</span>
             </legend>
             <div className="flex flex-wrap gap-2">
-              {REASONS.map((reason) => {
+              {reasonsFor(Boolean(step.image) || (observation?.reasons.some((r) => IMAGE_REASONS.has(r)) ?? false)).map((reason) => {
                 const checked = observation?.reasons.includes(reason.id) ?? false
                 return (
                   <label
@@ -150,7 +182,7 @@ export function TrialStepView({ session, step, steps, index, total, disabled, on
                   onChange={(e) => onNote(e.target.value)}
                 />
                 <p id={`${noteId}-hint`} className="text-sm text-ink-muted">
-                  О тексте шага. Без имён, диагнозов и других личных сведений.
+                  О тексте действия. Без имён, диагнозов и других личных сведений.
                 </p>
               </>
             ) : (
@@ -158,7 +190,7 @@ export function TrialStepView({ session, step, steps, index, total, disabled, on
                 type="button"
                 disabled={disabled}
                 onClick={() => setNoteOpen(true)}
-                className="-ml-2 inline-flex min-h-11 w-fit items-center gap-2 rounded-[var(--radius-md)] px-2 font-semibold text-brand transition-colors hover:bg-brand-tint"
+                className="-ml-2 inline-flex min-h-11 w-fit items-center gap-2 rounded-[var(--radius-md)] px-2 font-semibold text-brand-strong transition-colors hover:bg-brand-tint"
               >
                 <IconNote size={18} />
                 Добавить заметку

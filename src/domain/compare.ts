@@ -1,4 +1,5 @@
 import { normalizeText } from './draft'
+import { imageChange, type ImageChange, type StepImage } from './media'
 import { isDifficulty, type Outcome, type TrialSession } from './trial'
 import type { InstructionVersion } from './types'
 
@@ -39,6 +40,11 @@ export type CompareRow = {
   toIndex: number | null
   fromText: string | null
   toText: string | null
+  /** Изображения шага в версиях «было» и «стало» (null — нет изображения или нет шага). */
+  fromImage: StepImage | null
+  toImage: StepImage | null
+  /** Изменение изображения у шага, который есть в обеих версиях. Текст сравнивается отдельно (change). */
+  imageChange: ImageChange | null
   from: StepStats | null
   to: StepStats | null
   verdict:
@@ -96,7 +102,7 @@ export function compareVersions(
   sessions: ReadonlyArray<TrialSession>,
 ): VersionComparison {
   const finished = sessions.filter((s) => s.status === 'finished')
-  const fromById = new Map(from.steps.map((s, i) => [s.stepId, { text: s.text, index: i }]))
+  const fromById = new Map(from.steps.map((s, i) => [s.stepId, { text: s.text, index: i, image: s.image ?? null }]))
   const toIds = new Set(to.steps.map((s) => s.stepId))
 
   const rows: CompareRow[] = to.steps.map((step, toIndex) => {
@@ -109,6 +115,9 @@ export function compareVersions(
       toIndex,
       fromText: before?.text ?? null,
       toText: step.text,
+      fromImage: before?.image ?? null,
+      toImage: step.image ?? null,
+      imageChange: before ? imageChange(before.image, step.image) : null,
       from: before ? statsFor(from, step.stepId, finished) : null,
       to: statsFor(to, step.stepId, finished),
       verdict: { kind: 'incomparable' },
@@ -124,6 +133,9 @@ export function compareVersions(
       toIndex: null,
       fromText: step.text,
       toText: null,
+      fromImage: step.image ?? null,
+      toImage: null,
+      imageChange: null,
       from: statsFor(from, step.stepId, finished),
       to: null,
       verdict: { kind: 'incomparable' },

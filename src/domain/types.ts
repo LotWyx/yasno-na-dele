@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { draftStepImageSchema, stepImageSchema } from './media'
 
 /** Ограничения содержимого. Общие для редактора, валидации и будущего импорта. */
 export const LIMITS = {
@@ -32,6 +33,8 @@ export const stepSchema = z.object({
   stepId: id,
   order: z.number().int().min(0),
   text: z.string().trim().min(1).max(LIMITS.stepTextMax),
+  /** Необязательное изображение шага (одно). Байты — в таблице media. */
+  image: stepImageSchema.optional(),
 })
 export type Step = z.infer<typeof stepSchema>
 
@@ -46,6 +49,12 @@ export const instructionVersionSchema = z.object({
   createdAt: isoDate,
   /** Контрольная сумма содержимого — позволяет заметить постороннее изменение записи. */
   checksum: z.string().regex(/^[0-9a-f]{16}$/),
+  /**
+   * Правило контрольной суммы. Нет поля — правило 1 (версии до изображений: только текст).
+   * 2 — сумма покрывает и изображения шагов: SHA-256 содержимого и описание.
+   * Старые версии проверяются по своему правилу и не переписываются.
+   */
+  integrity: z.literal(2).optional(),
 })
 export type InstructionVersion = z.infer<typeof instructionVersionSchema>
 
@@ -53,6 +62,7 @@ export type InstructionVersion = z.infer<typeof instructionVersionSchema>
 export const draftStepSchema = z.object({
   stepId: id,
   text: z.string().max(LIMITS.stepTextMax * 2),
+  image: draftStepImageSchema.optional(),
 })
 export type DraftStep = z.infer<typeof draftStepSchema>
 

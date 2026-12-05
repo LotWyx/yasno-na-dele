@@ -87,7 +87,7 @@ for (const viewport of viewports) {
 
     await page.getByRole('link', { name: 'Фруктовый десерт' }).click()
     await page.getByRole('button', { name: /Начать испытание/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Шаг 1 из 5' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Действие 1 из 5' })).toBeVisible()
     await page.locator('label', { has: page.getByRole('radio', { name: 'С подсказкой', exact: true }) }).click()
     await page.getByRole('button', { name: 'Добавить заметку' }).click()
     await expectScreenFits(page, 'шаг испытания', w, '08-trial-difficulty')
@@ -110,7 +110,7 @@ test('видимый фокус и выбор результата с клави
   await loadDemo(page)
   await page.getByRole('button', { name: /Начать испытание/ }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: 'Шаг 1 из 5' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Действие 1 из 5' })).toBeVisible()
 
   // Tab доходит до первого варианта; стрелка выбирает следующий; фокус виден на подписи варианта.
   const first = page.getByRole('radio', { name: 'Самостоятельно', exact: true })
@@ -125,13 +125,13 @@ test('видимый фокус и выбор результата с клави
   expect(outline).toMatch(/solid [23]px/)
 
   // Без автоперехода: шаг тот же, пока не нажата «Дальше».
-  await expect(page.getByRole('heading', { level: 1, name: 'Шаг 1 из 5' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Действие 1 из 5' })).toBeVisible()
   const nextButton = page.getByRole('button', { name: 'Дальше' })
   await nextButton.focus()
   const ring = await nextButton.evaluate((el) => getComputedStyle(el).outlineStyle)
   expect(ring).toBe('solid')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: 'Шаг 2 из 5' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Действие 2 из 5' })).toBeVisible()
 })
 
 test('prefers-reduced-motion отключает анимации и переходы', async ({ page }) => {

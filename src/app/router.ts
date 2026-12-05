@@ -14,6 +14,9 @@ export type Route =
   | { name: 'trials'; id: string }
   | { name: 'compare'; id: string; from?: number; to?: number }
   | { name: 'export'; id: string }
+  | { name: 'print'; id: string; version: number }
+  | { name: 'report'; id: string; from?: number; to?: number }
+  | { name: 'data' }
   | { name: 'import' }
   | { name: 'trial'; id: string }
   | { name: 'not-found' }
@@ -29,6 +32,10 @@ export const paths = {
   compare: (id: string, from?: number, to?: number) =>
     `#/instructions/${id}/compare${from !== undefined && to !== undefined ? `/${from}/${to}` : ''}`,
   exportData: (id: string) => `#/instructions/${id}/export`,
+  print: (id: string, version: number) => `#/instructions/${id}/v/${version}/print`,
+  report: (id: string, from?: number, to?: number) =>
+    `#/instructions/${id}/report${from !== undefined && to !== undefined ? `/${from}/${to}` : ''}`,
+  data: () => '#/data',
   importData: () => '#/import',
   trial: (id: string) => `#/trials/${id}`,
 }
@@ -38,6 +45,7 @@ export function parseRoute(hash: string): Route {
   if (path === '/' || path === '') return { name: 'library' }
   if (path === '/about') return { name: 'about' }
   if (path === '/import') return { name: 'import' }
+  if (path === '/data') return { name: 'data' }
   const uuid = '([0-9a-f-]{36})'
   const editor = path.match(new RegExp(`^/instructions/${uuid}/edit(?:/${uuid})?/?$`, 'i'))
   if (editor?.[1]) return editor[2] ? { name: 'editor', id: editor[1], stepId: editor[2] } : { name: 'editor', id: editor[1] }
@@ -51,6 +59,14 @@ export function parseRoute(hash: string): Route {
     return compare[2] && compare[3]
       ? { name: 'compare', id: compare[1], from: Number(compare[2]), to: Number(compare[3]) }
       : { name: 'compare', id: compare[1] }
+  }
+  const print = path.match(new RegExp(`^/instructions/${uuid}/v/(\\d{1,4})/print/?$`, 'i'))
+  if (print?.[1] && print[2]) return { name: 'print', id: print[1], version: Number(print[2]) }
+  const report = path.match(new RegExp(`^/instructions/${uuid}/report(?:/(\\d{1,4})/(\\d{1,4}))?/?$`, 'i'))
+  if (report?.[1]) {
+    return report[2] && report[3]
+      ? { name: 'report', id: report[1], from: Number(report[2]), to: Number(report[3]) }
+      : { name: 'report', id: report[1] }
   }
   const instruction = path.match(new RegExp(`^/instructions/${uuid}(?:/v/(\\d{1,4}))?/?$`, 'i'))
   if (instruction?.[1]) {

@@ -1,17 +1,66 @@
-/**
- * Знак: ось шагов — вертикаль с тремя узлами, последний отмечен галочкой («проверено на деле»).
- * Тот же приём, что и в документах приложения.
+import { cx } from '../ui/cx'
+
+/*
+ * Фирменный знак «Ясно на деле» — концепция №1: монограмма «Я» и изогнутый штрих.
+ * Контуры взяты из утверждённого архива логотипа без изменений формы; цвета — палитра V5.
+ * Те же контуры лежат в public/brand/*.svg (favicon, иконки, файлы для печати и сторонних сайтов).
  */
-export function LogoMark({ size = 32 }: { size?: number }) {
+const MARK_BODY =
+  'M445 7 L222 9 C151 8 86 68 86 146 C85 192 108 225 152 248 L19 405 L143 405 L226 303 C260 263 296 244 335 237 L337 266 C371 248 413 232 445 226 Z M335 92 L244 92 C213 91 187 110 186 139 C184 169 205 187 235 187 L335 185 Z'
+const MARK_STROKE = 'M447 244 C354 268 256 343 197 405 C258 378 356 349 446 332 Z'
+/** Надпись «Ясно на деле» в контурах: шрифт не загружается. [сдвиг, контур] для каждой буквы. */
+const WORDMARK: ReadonlyArray<readonly [number, string]> = [
+  [0, 'M1220 0V1490H624C289 1490 79 1301 79 1001C79 804 178 656 345 579L46 0H376L640 521C641 521 642 521 643 521H913V0ZM913 768H643C481 768 380 859 380 1001C380 1143 481 1234 644 1234H913Z'],
+  [1332, 'M588 -24C869 -24 1071 153 1084 397H797C778 286 711 214 592 214C444 214 355 335 355 527C355 720 443 842 592 842C710 842 784 769 799 661H1084C1065 907 866 1080 588 1080C271 1080 58 854 58 527C58 200 270 -24 588 -24Z'],
+  [2469, 'M399 1056H104V0H399V418H822V0H1116V1056H822V665H399Z'],
+  [3690, 'M594 -24C915 -24 1131 196 1131 527C1131 858 915 1080 594 1080C274 1080 58 858 58 527C58 196 274 -24 594 -24ZM594 215C451 215 355 331 355 527C355 724 452 841 594 841C737 841 834 724 834 527C834 331 738 215 594 215Z'],
+  [5318, 'M399 1056H104V0H399V418H822V0H1116V1056H822V665H399Z'],
+  [6539, 'M427 -18C589 -18 680 46 736 149H740V0H1028V716C1028 942 862 1078 573 1078C283 1078 111 940 98 722H375C382 803 454 859 564 859C672 859 737 805 737 727V720C737 652 669 643 476 624C256 604 64 536 64 298C64 87 216 -18 427 -18ZM509 187C410 187 346 231 346 306C346 390 426 429 527 444C622 459 705 473 739 492V386C739 272 651 187 509 187Z'],
+  [8110, 'M21 -326H310V0H1009V-326H1291V246H1119V1056H277L247 683C229 467 202 312 108 246H21ZM406 246C473 338 502 479 516 683L528 814H840V246Z'],
+  [9422, 'M586 -24C842 -24 1046 122 1085 332H816C789 250 710 197 595 197C440 197 350 298 345 454H1096V533C1096 855 887 1080 576 1080C273 1080 58 849 58 527C58 206 266 -24 586 -24ZM347 642C363 774 450 856 582 856C715 856 803 774 818 642Z'],
+  [10572, 'M18 0H137C365 0 484 152 502 522L517 820H809V0H1103V1056H235L217 573C205 300 174 237 65 237H18Z'],
+  [11780, 'M586 -24C842 -24 1046 122 1085 332H816C789 250 710 197 595 197C440 197 350 298 345 454H1096V533C1096 855 887 1080 576 1080C273 1080 58 849 58 527C58 206 266 -24 586 -24ZM347 642C363 774 450 856 582 856C715 856 803 774 818 642Z'],
+]
+
+type Tone = 'light' | 'dark'
+const colors: Record<Tone, { body: string; stroke: string }> = {
+  light: { body: 'var(--color-ink)', stroke: 'var(--color-brand)' },
+  // На тёмном фоне знак белый, штрих светлее фирменного зелёного — иначе он теряется.
+  dark: { body: '#ffffff', stroke: '#6ccb3f' },
+}
+
+/** Знак отдельно (монограмма «Я»). Декоративный: подпись даёт родительская ссылка. */
+export function LogoMark({ size = 32, tone = 'light', className }: { size?: number; tone?: Tone; className?: string }) {
+  const c = colors[tone]
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect width="32" height="32" rx="7" fill="var(--color-brand)" />
-      <path d="M11 8.5v15" stroke="#fff" strokeWidth="1.6" opacity="0.45" />
-      <circle cx="11" cy="8.5" r="2.4" fill="#fff" />
-      <circle cx="11" cy="16" r="2.4" fill="#fff" />
-      <path d="M16.5 8.5h7M16.5 16h5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
-      <path d="M8.2 23.6l2 2 3.8-4.4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M16.5 23.5h3" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
+    <svg width={size} height={(size * 430) / 466} viewBox="0 0 466 430" aria-hidden="true" focusable="false" className={className}>
+      <path fill={c.body} fillRule="evenodd" d={MARK_BODY} />
+      <path fill={c.stroke} d={MARK_STROKE} />
+    </svg>
+  )
+}
+
+/** Горизонтальный логотип: знак и надпись. Высота задаётся, ширина — по пропорции 664 × 142. */
+export function LogoFull({ height = 32, tone = 'light', className }: { height?: number; tone?: Tone; className?: string }) {
+  const c = colors[tone]
+  return (
+    <svg
+      height={height}
+      width={(height * 664) / 142}
+      viewBox="0 0 664 142"
+      aria-hidden="true"
+      focusable="false"
+      className={cx('shrink-0', className)}
+    >
+      <g transform="translate(2 5) scale(0.2837209302325581)">
+        <path fill={c.body} fillRule="evenodd" d={MARK_BODY} />
+        <path fill={c.stroke} d={MARK_STROKE} />
+      </g>
+      <g transform="translate(159 105) scale(0.0380859375 -0.0380859375)" fill={c.body}>
+        {WORDMARK.map(([x, d]) => (
+          <path key={x} transform={`translate(${x} 0)`} d={d} />
+        ))}
+      </g>
     </svg>
   )
 }

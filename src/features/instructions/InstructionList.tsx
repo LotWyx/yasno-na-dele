@@ -26,7 +26,7 @@ export function InstructionList({
       >
         <span>Инструкция</span>
         <span>Версия</span>
-        <span>Состояние и следующий шаг</span>
+        <span>Состояние и что дальше</span>
       </div>
       <ul aria-label={label} className="divide-y divide-line">
         {items.map((summary) => (
@@ -78,7 +78,7 @@ function InstructionRow({ summary, runningVersion }: { summary: InstructionSumma
           !instruction.title &&
           firstStep && (
             <p className="line-clamp-1 max-w-[64ch] text-[0.9375rem] text-ink-muted wrap-anywhere">
-              Первый шаг: «{firstStep}»
+              Первое действие: «{firstStep}»
             </p>
           )
         )}
@@ -97,7 +97,7 @@ function InstructionRow({ summary, runningVersion }: { summary: InstructionSumma
       </p>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 md:grid md:justify-items-start md:gap-1.5 md:pt-0.5">
         <StateBadge summary={summary} />
-        <p className="flex items-center gap-1 text-sm font-semibold text-brand">
+        <p className="flex items-center gap-1 text-sm font-semibold text-brand-strong">
           <span className="sr-only">Дальше: </span>
           {nextActionOf(summary, runningVersion)}
           <IconChevronRight size={16} className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />

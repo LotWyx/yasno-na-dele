@@ -44,7 +44,7 @@ describe('S3-02: повторяющиеся stepId в черновике', () =>
       },
     }
     expect(() => parseBundle(JSON.stringify(broken))).toThrowError(TransferFileError)
-    expect(() => parseBundle(JSON.stringify(broken))).toThrowError(/черновике из файла повторяются шаги/)
+    expect(() => parseBundle(JSON.stringify(broken))).toThrowError(/черновике из файла повторяются действия/)
   })
 
   it('публикация черновика с повторяющимися шагами отклоняется, черновик и версии целы', async () => {

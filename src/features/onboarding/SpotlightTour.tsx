@@ -165,7 +165,7 @@ function TourDialog({
     if (!dialogRef.current?.contains(document.activeElement)) primaryRef.current?.focus()
   }, [index, visible])
 
-  const announcement = visible ? `Шаг ${index + 1} из ${total}. ${title}` : ''
+  const announcement = visible ? `Этап ${index + 1} из ${total}. ${title}` : ''
 
   return (
     <dialog
@@ -361,7 +361,7 @@ function PausedNotice({ index, onResume, onClose }: { index: number; onResume: (
       className="no-print fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-line bg-paper py-2 pr-2 pl-4 shadow-[var(--shadow-float)] sm:right-6 sm:left-auto sm:max-w-md"
     >
       <p className="min-w-[10rem] flex-1 text-sm text-ink-soft">
-        <span className="font-semibold text-ink">Знакомство на паузе</span>, шаг {index + 1} из {TOUR_STEPS.length}
+        <span className="font-semibold text-ink">Знакомство на паузе</span>, этап {index + 1} из {TOUR_STEPS.length}
       </p>
       <div className="flex gap-1">
         <Button variant="quiet" onClick={onClose}>

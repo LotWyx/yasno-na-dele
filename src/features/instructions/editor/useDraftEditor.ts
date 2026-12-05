@@ -1,4 +1,3 @@
-import Dexie from 'dexie'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from '../../../db/database'
 import { markEditorOpen, openEditors } from '../../../db/presence'
@@ -19,6 +18,7 @@ import { draftSchema, type Draft, type InstructionVersion, type Origin } from '.
 import { useLibrary } from '../../../stores/libraryStore'
 import { toast } from '../../../stores/toastStore'
 import { guardLeave, LocalChanges, type SaveState } from '../../persistence/localChanges'
+import { useStorageWatch } from '../../persistence/useStorageWatch'
 
 export type { SaveState } from '../../persistence/localChanges'
 
@@ -37,7 +37,6 @@ export class SaveFailedError extends Error {
 }
 
 const TYPING_DELAY_MS = 600
-const WATCH_DELAY_MS = 120
 
 const SAVE_FAILED = 'Не удалось сохранить в браузере. Правки остались на экране — нажмите «Повторить».'
 const TOO_BIG = 'Черновик слишком большой для сохранения. Сократите текст.'
@@ -226,18 +225,7 @@ export function useDraftEditor(instructionId: string) {
   )
 
   // Следим за изменениями базы, в том числе из других вкладок.
-  useEffect(() => {
-    let scheduled: number | undefined
-    const onMutated = () => {
-      window.clearTimeout(scheduled)
-      scheduled = window.setTimeout(() => void check(), WATCH_DELAY_MS)
-    }
-    Dexie.on('storagemutated', onMutated)
-    return () => {
-      window.clearTimeout(scheduled)
-      Dexie.on.storagemutated.unsubscribe(onMutated)
-    }
-  }, [check])
+  useStorageWatch(check)
 
   // Отметка «открыт в редакторе». Фоновой уборки нет; единственное автоматическое удаление —
   // при уходе из редактора пустой инструкции без версий, и только если точно известно,

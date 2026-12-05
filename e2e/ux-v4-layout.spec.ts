@@ -37,7 +37,7 @@ for (const width of [320, 375, 390, 768, 1440]) {
     const screens: Array<[string, string, string | RegExp]> = [
       ['overview', `/#/instructions/${id}`, 'Фруктовый десерт'],
       ['trials', `/#/instructions/${id}/trials`, 'Испытания'],
-      ['issues', `/#/instructions/${id}/issues`, 'Замечания по шагам'],
+      ['issues', `/#/instructions/${id}/issues`, 'Замечания по действиям'],
       ['compare', `/#/instructions/${id}/compare/1/2`, 'Сравнение версий'],
       ['export', `/#/instructions/${id}/export`, 'Сохранить в файл'],
     ]
@@ -62,7 +62,7 @@ test('вкладки ведут по циклу работы и доступны
   const nav = tabs(page)
   await expect(nav.getByRole('link', { name: /^Текст и версии/ })).toHaveAttribute('aria-current', 'page')
   // Число в названии вкладки озвучивается словами, открытые задачи — тоже.
-  await expect(nav.getByRole('link', { name: /^Замечания/ })).toHaveAccessibleName(/шагов с затруднениями, открытых задач: 1/)
+  await expect(nav.getByRole('link', { name: /^Замечания/ })).toHaveAccessibleName(/действий с затруднениями, открытых задач: 1/)
   await nav.getByRole('link', { name: /^Испытания/ }).focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(new RegExp(`${id}/trials$`))
@@ -77,19 +77,19 @@ test('страница инструкции: «Что дальше» предл�
   const next = page.getByRole('region', { name: 'Разберите замечания' })
   await expect(next).toBeVisible()
   await next.getByRole('link', { name: 'Открыть замечания' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Замечания по шагам' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Замечания по действиям' })).toBeVisible()
 })
 
 test('подсказка первого черновика скрывается насовсем и не мешает работе', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Создать инструкцию' }).click()
-  const hint = page.getByRole('complementary', { name: 'Как писать шаги' })
+  const hint = page.getByRole('complementary', { name: 'Как писать действия' })
   await expect(hint).toBeVisible()
-  await hint.getByRole('button', { name: 'Скрыть подсказку «Как писать шаги»' }).click()
+  await hint.getByRole('button', { name: 'Скрыть подсказку «Как писать действия»' }).click()
   await expect(hint).toHaveCount(0)
   await page.reload()
   await expect(page.getByLabel('Название')).toBeVisible()
-  await expect(page.getByRole('complementary', { name: 'Как писать шаги' })).toHaveCount(0)
+  await expect(page.getByRole('complementary', { name: 'Как писать действия' })).toHaveCount(0)
 })
 
 test('экспорт объясняет, как передать файл, без обещаний синхронизации', async ({ page }) => {
@@ -127,8 +127,8 @@ test('сравнение с одной версией объясняет, что
   await page.getByRole('button', { name: 'Создать инструкцию' }).click()
   await page.getByLabel('Название').fill('Одна версия')
   await page.getByRole('button', { name: 'Вставить списком' }).click()
-  await page.getByLabel('Вставьте список шагов').fill('Возьмите чашку.\nНалейте воду.')
-  await page.getByRole('button', { name: 'Добавить 2 шага' }).click()
+  await page.getByLabel('Вставьте список действий').fill('Возьмите чашку.\nНалейте воду.')
+  await page.getByRole('button', { name: 'Добавить 2 действия' }).click()
   await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
   await page.getByRole('button', { name: /^Опубликовать/ }).filter({ visible: true }).first().click()
   await page.getByRole('dialog').getByRole('button', { name: 'Опубликовать версию 1' }).click()

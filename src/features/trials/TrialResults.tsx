@@ -28,7 +28,7 @@ export function TrialResults({ session, version }: { session: TrialSession; vers
             {verdict.detail} Это наблюдения о тексте одной попытки, а не оценка участника.
           </p>
         </div>
-        <ul aria-label="Как прошли шаги" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
+        <ul aria-label="Как прошли действия" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-sm">
           {counts.map((o) => (
             <li key={o.id} className="flex items-center gap-1.5 text-ink-soft">
               <span className={outcomeTone(o.id) === 'difficulty' ? 'text-marker-ink' : 'text-ink-muted'}>
@@ -62,7 +62,7 @@ export function TrialResults({ session, version }: { session: TrialSession; vers
                   </span>
                   <div className="grid min-w-0 gap-2">
                     <p className="text-lg leading-snug wrap-anywhere">
-                      <span className="sr-only">Шаг {index + 1}. </span>
+                      <span className="sr-only">Действие {index + 1}. </span>
                       {step.text}
                     </p>
                     <OutcomeTag outcome={observation?.outcome} />
@@ -86,7 +86,7 @@ export function TrialResults({ session, version }: { session: TrialSession; vers
       <section aria-labelledby="steps-heading" className="grid gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="steps-heading" className="text-lg font-semibold">
-            Все шаги версии {version.number}
+            Все действия версии {version.number}
           </h2>
           <span className="text-sm text-ink-muted">{countSteps(summary.total)}</span>
         </div>
@@ -104,7 +104,7 @@ export function TrialResults({ session, version }: { session: TrialSession; vers
                 </span>
                 <div className="grid min-w-0 gap-1.5 pt-0.5">
                   <p className="wrap-anywhere">
-                    <span className="sr-only">Шаг {index + 1}. </span>
+                    <span className="sr-only">Действие {index + 1}. </span>
                     {step.text}
                   </p>
                   {/* Заметки к шагам с затруднением показаны выше, здесь — к остальным. */}
@@ -130,20 +130,23 @@ export function TrialResults({ session, version }: { session: TrialSession; vers
  */
 function describeOutcome(difficult: number, tested: number, total: number): { headline: string; detail: string } {
   if (difficult > 0) {
-    return { headline: `Затруднения на ${difficult} из ${total} шагов`, detail: 'Эти формулировки стоит уточнить.' }
+    return {
+      headline: `Затруднения в ${difficult} из ${total} действий`,
+      detail: 'Перечитайте формулировки этих действий: они могли вызвать затруднение. Одна попытка ещё ничего не доказывает.',
+    }
   }
   if (tested === 0) {
     return {
-      headline: 'Ни один шаг не проверен',
+      headline: 'Ни одно действие не проверено',
       detail: 'Результатов выполнения нет, поэтому по этой попытке нельзя судить о тексте инструкции.',
     }
   }
   const one = tested % 10 === 1 && tested % 100 !== 11
   return {
-    headline: `Затруднений не отмечено на ${tested} ${one ? 'проверенном шаге' : 'проверенных шагах'} из ${total}`,
+    headline: `Затруднений не отмечено в ${tested} ${one ? 'проверенном действии' : 'проверенных действиях'} из ${total}`,
     detail:
       tested < total
-        ? 'Остальные шаги не проверялись — о них эта попытка ничего не говорит. Одна попытка не доказывает, что текст понятен всем.'
+        ? 'Остальные действия не проверялись, о них эта попытка ничего не говорит. Одна попытка не доказывает, что текст понятен всем.'
         : 'Одна попытка не доказывает, что текст понятен всем.',
   }
 }

@@ -18,6 +18,8 @@ export type InstructionSummary = {
   draftDiff: StepDiff | null
   state: InstructionState
   tampered: boolean
+  /** У какой-то версии нет изображений в этом браузере. */
+  mediaMissing: boolean
   /** Требует внимания редактора: не опубликована, есть правки или нарушена целостность. */
   needsAttention: boolean
 }
@@ -27,6 +29,7 @@ export function summarize(
   allVersions: ReadonlyArray<Readonly<InstructionVersion>>,
   drafts: ReadonlyArray<Draft>,
   tamperedVersionIds: ReadonlySet<string>,
+  mediaMissingVersionIds: ReadonlySet<string> = new Set(),
 ): InstructionSummary {
   const versions = allVersions
     .filter((v) => v.instructionId === instruction.id)
@@ -40,6 +43,7 @@ export function summarize(
       ? 'pending-changes'
       : 'ready'
   const tampered = versions.some((v) => tamperedVersionIds.has(v.id))
+  const mediaMissing = versions.some((v) => mediaMissingVersionIds.has(v.id))
   return {
     instruction,
     versions,
@@ -48,7 +52,8 @@ export function summarize(
     draftDiff,
     state,
     tampered,
-    needsAttention: tampered || state !== 'ready',
+    mediaMissing,
+    needsAttention: tampered || mediaMissing || state !== 'ready',
   }
 }
 

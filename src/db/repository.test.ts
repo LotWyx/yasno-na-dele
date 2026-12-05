@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDraftStep } from '../domain/draft'
 import { PublishValidationError } from '../domain/publish'
-import { loadDemo, removeDemo } from '../features/demo/demo'
+import { DEMO_IMAGE_ALT, loadDemo, removeDemo, restoreDemo } from '../features/demo/demo'
+import { isVersionIntact } from '../domain/checksum'
+import { readImage } from './media'
+import type { InstructionVersion } from '../domain/types'
 import { ImmutableVersionError, YasnoDatabase } from './database'
 import { createIssue } from './issues'
 import {
@@ -201,6 +204,27 @@ describe('демонстрационный пример', () => {
     expect(snapshot.sessions).toEqual([])
     // Задача пользователя остаётся.
     expect(snapshot.issues).toEqual([userIssue])
+  })
+  it('во второй версии шаг 3 уточнён и показан изображением; повторный пример не дублирует изображение', async () => {
+    const id = await loadDemo(db)
+    const versions = (await db.versions.where('instructionId').equals(id).sortBy('number')) as InstructionVersion[]
+    const [v1, v2] = versions
+    expect(v1!.steps[2]!.text).toBe('Разделите банан на небольшие кусочки.')
+    expect(v1!.steps.some((s) => s.image)).toBe(false)
+    expect(v2!.steps[2]!.text).toBe('Нарежьте банан кружочками толщиной примерно 1 сантиметр.')
+    expect(v2!.steps[2]!.image?.alt).toBe(DEMO_IMAGE_ALT)
+    expect(v2!.integrity).toBe(2)
+    expect(isVersionIntact(v2!)).toBe(true)
+    expect((await readImage(db, v2!.steps[2]!.image!)).status).toBe('ok')
+    const library = await loadLibrary(db)
+    expect(library.mediaMissingVersionIds.size).toBe(0)
+
+    // «Вернуть исходный пример» — новый пример, изображение одно.
+    await restoreDemo(db)
+    expect(await db.instructions.where('origin').equals('demo').count()).toBe(1)
+    expect(await db.media.count()).toBe(1)
+    await removeDemo(db)
+    expect(await db.media.count()).toBe(0)
   })
 })
 

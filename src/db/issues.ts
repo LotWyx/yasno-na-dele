@@ -43,7 +43,7 @@ async function checkSources(db: YasnoDatabase, versionId: string, stepId: string
       if (wanted.has(o.id) && o.stepId === stepId && isDifficulty(o.outcome)) wanted.delete(o.id)
     }
   }
-  if (wanted.size > 0) throw new IssueReferenceError('Задача ссылается на наблюдения, которых нет в завершённых испытаниях этого шага.')
+  if (wanted.size > 0) throw new IssueReferenceError('Задача ссылается на наблюдения, которых нет в завершённых испытаниях этого действия.')
 }
 
 const cleanTask = (task: string) => normalizeText(task).slice(0, ISSUE_LIMITS.taskMax)
@@ -56,7 +56,7 @@ export async function createIssue(
   return db.transaction('rw', [db.instructions, db.versions, db.sessions, db.issues], async () => {
     const version = await db.versions.get(input.instructionVersionId)
     if (!version) throw new TrialVersionError('missing')
-    if (!version.steps.some((s) => s.stepId === input.stepId)) throw new IssueReferenceError('Такого шага нет в версии.')
+    if (!version.steps.some((s) => s.stepId === input.stepId)) throw new IssueReferenceError('Такого действия нет в версии.')
     const instruction = await db.instructions.get(version.instructionId)
     if (!instruction) throw new TrialVersionError('missing')
     const existing = await db.issues.where('[instructionVersionId+stepId]').equals([version.id, input.stepId]).first()

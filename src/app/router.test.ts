@@ -25,6 +25,15 @@ describe('parseRoute', () => {
     expect(parseRoute(`#/instructions/${id}/edit/not-a-step`)).toEqual({ name: 'not-found' })
   })
 
+  it('разбирает адреса печати, отчёта и данных', () => {
+    expect(parseRoute(paths.print(id, 2))).toEqual({ name: 'print', id, version: 2 })
+    expect(parseRoute(paths.report(id))).toEqual({ name: 'report', id })
+    expect(parseRoute(paths.report(id, 1, 3))).toEqual({ name: 'report', id, from: 1, to: 3 })
+    expect(parseRoute(paths.data())).toEqual({ name: 'data' })
+    expect(parseRoute(`#/instructions/${id}/print`)).toEqual({ name: 'not-found' })
+    expect(parseRoute(`#/instructions/${id}/v/x/print`)).toEqual({ name: 'not-found' })
+  })
+
   it('возвращает not-found для неизвестных адресов', () => {
     expect(parseRoute('#/instructions/abc')).toEqual({ name: 'not-found' })
     expect(parseRoute('#/settings')).toEqual({ name: 'not-found' })

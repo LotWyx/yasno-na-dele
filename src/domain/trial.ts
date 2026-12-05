@@ -16,7 +16,17 @@ export const TRIAL_LIMITS = {
 export const outcomeSchema = z.enum(['independent', 'prompted', 'assisted', 'not_completed', 'not_tested'])
 export type Outcome = z.infer<typeof outcomeSchema>
 
-export const reasonSchema = z.enum(['wording', 'quantity', 'object', 'sequence', 'completion', 'safety', 'other'])
+export const reasonSchema = z.enum([
+  'wording',
+  'quantity',
+  'object',
+  'sequence',
+  'image',
+  'image_mismatch',
+  'completion',
+  'safety',
+  'other',
+])
 export type Reason = z.infer<typeof reasonSchema>
 
 /** Порядок и подписи — общие для экрана испытания, проверки и результатов. */
@@ -33,10 +43,19 @@ export const REASONS: ReadonlyArray<{ id: Reason; label: string }> = [
   { id: 'quantity', label: 'Неясное количество' },
   { id: 'object', label: 'Не найден предмет' },
   { id: 'sequence', label: 'Неясен порядок' },
-  { id: 'completion', label: 'Неясно, когда шаг закончен' },
+  // Только у шагов с изображением.
+  { id: 'image', label: 'По изображению непонятно, что делать' },
+  { id: 'image_mismatch', label: 'Текст и изображение расходятся' },
+  { id: 'completion', label: 'Неясно, когда действие закончено' },
   { id: 'safety', label: 'Безопасность' },
   { id: 'other', label: 'Другое' },
 ]
+
+/** Причины, которые имеют смысл только для шага с изображением. */
+export const IMAGE_REASONS: ReadonlySet<Reason> = new Set<Reason>(['image', 'image_mismatch'])
+
+/** Причины для конкретного шага: без изображения пункты про изображение не предлагаются. */
+export const reasonsFor = (hasImage: boolean) => REASONS.filter((r) => hasImage || !IMAGE_REASONS.has(r.id))
 
 export const outcomeLabel = (outcome: Outcome) => OUTCOMES.find((o) => o.id === outcome)?.label ?? outcome
 export const reasonLabel = (reason: Reason) => REASONS.find((r) => r.id === reason)?.label ?? reason
@@ -187,9 +206,9 @@ export function describeTrialProblem(problem: TrialRecordProblem): string {
     case 'version-missing':
       return 'Версии инструкции, по которой шло испытание, нет в браузере.'
     case 'version-tampered':
-      return 'Текст версии изменён в обход приложения: он не совпадает с контрольной суммой.'
+      return 'Текст версии изменён в обход приложения: он не совпадает с тем, что был опубликован.'
     case 'version-steps':
-      return 'В версии инструкции повторяются шаги.'
+      return 'В версии инструкции повторяются действия.'
     case 'instruction-missing':
       return 'Инструкции, к которой относится испытание, нет в браузере.'
     case 'version-mismatch':
@@ -199,17 +218,17 @@ export function describeTrialProblem(problem: TrialRecordProblem): string {
     case 'wrong-version':
       return 'Испытание привязано к другой версии.'
     case 'foreign-step':
-      return 'Есть отметка по шагу, которого нет в этой версии.'
+      return 'Есть отметка по действию, которого нет в этой версии.'
     case 'duplicate-step':
-      return 'По одному шагу записано несколько отметок.'
+      return 'По одному действию записано несколько отметок.'
     case 'duplicate-observation':
       return 'Две отметки записаны под одним идентификатором.'
     case 'duplicate-reason':
       return 'В отметке повторяются причины затруднения.'
     case 'reasons-without-difficulty':
-      return 'Причины затруднения указаны у шага без затруднения.'
+      return 'Причины затруднения указаны у действия без затруднения.'
     case 'current-step':
-      return 'Текущий шаг испытания не из этой версии.'
+      return 'Текущее действие испытания не из этой версии.'
   }
 }
 

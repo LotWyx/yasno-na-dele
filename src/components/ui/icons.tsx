@@ -201,3 +201,31 @@ export const IconRoute = (p: IconProps) => (
     <path d="M8 18h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16" />
   </Icon>
 )
+/** Печать: принтер. */
+export const IconPrinter = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2" />
+    <path d="M7 14h10v6H7z" />
+  </Icon>
+)
+/** Резервная копия: архивная коробка. */
+export const IconArchive = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 5h16v4H4zM5.5 9v10h13V9M10 13h4" />
+  </Icon>
+)
+
+export const IconImage = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M20.5 15.5 15.5 11l-8 8.5" />
+  </Icon>
+)
+
+export const IconZoom = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5" />
+  </Icon>
+)

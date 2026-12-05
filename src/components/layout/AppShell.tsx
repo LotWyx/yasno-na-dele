@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { paths, type Route } from '../../app/router'
 import { useTour } from '../../features/onboarding/tourStore'
 import { useCreateInstruction } from '../../features/instructions/useCreateInstruction'
+import { AppUpdateNotice } from '../../features/pwa/OfflineStatus'
 import { useLibrary } from '../../stores/libraryStore'
 import { useToasts } from '../../stores/toastStore'
 import { buttonClass } from '../ui/buttonStyles'
@@ -9,14 +10,14 @@ import { cx } from '../ui/cx'
 import { IconDevice, IconPlus, IconUpload } from '../ui/icons'
 import { InlineToasts } from '../ui/Toasts'
 import { useAppChromeRequested } from './chrome'
-import { LogoMark } from './Logo'
+import { LogoFull, LogoMark } from './Logo'
 
 type Section = 'library' | 'about' | 'import' | null
 
 function sectionOf(route: Route): Section {
   if (route.name === 'about') return 'about'
   if (route.name === 'import') return 'import'
-  if (route.name === 'not-found') return null
+  if (route.name === 'not-found' || route.name === 'data') return null
   return 'library'
 }
 
@@ -61,18 +62,19 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       </a>
 
       {!immersive && (
-        <header className="no-print bg-graphite text-white [&_:focus-visible]:outline-brand-on-dark">
-          <div className="mx-auto flex min-h-14 w-full max-w-[76rem] flex-wrap items-center gap-1 px-3 sm:gap-2 sm:px-6 md:min-h-15 lg:px-10">
+        // Белая капсула на светлом фоне: навигация лежит над страницей, не сливаясь с содержимым.
+        <header className="no-print px-2 pt-2 sm:px-4 sm:pt-4 lg:px-6">
+          <div className="mx-auto flex min-h-14 w-full max-w-[76rem] flex-wrap items-center gap-1 rounded-[26px] bg-paper py-1 pr-1 pl-2 shadow-[var(--shadow-capsule)] sm:min-h-16 sm:gap-2 sm:rounded-full sm:py-1.5 sm:pr-2 sm:pl-5">
             <a
               href={paths.library()}
-              className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-[var(--radius-md)] px-0.5 sm:px-1"
+              className="flex min-h-11 shrink-0 items-center rounded-[var(--radius-md)] px-1"
               aria-label="Ясно на деле — к инструкциям"
             >
-              <LogoMark size={30} />
-              <span className="hidden text-[1.0625rem] font-semibold tracking-[-0.015em] text-white lg:inline">Ясно на деле</span>
+              <LogoMark size={28} className="lg:hidden" />
+              <LogoFull height={36} className="hidden lg:block" />
             </a>
-            <span aria-hidden="true" className="mx-1.5 hidden h-5 w-px bg-white/15 sm:block md:mx-3" />
-            <nav aria-label="Основная навигация" className="flex min-w-0 flex-wrap items-stretch gap-0.5 self-stretch">
+            <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-line sm:block md:mx-2" />
+            <nav aria-label="Основная навигация" className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1">
               <TopLink href={paths.library()} active={section === 'library'}>
                 Инструкции
               </TopLink>
@@ -89,7 +91,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
                 type="button"
                 onClick={create}
                 disabled={busy}
-                className={buttonClass('primary', 'md')}
+                className={buttonClass('primary', 'md', 'rounded-full px-5')}
                 data-tour="create-instruction"
               >
                 <IconPlus size={18} />
@@ -113,6 +115,11 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       {!immersive && (
         // Обычный блок в конце страницы, не закреплён: рабочее содержимое не перекрывает.
         <footer className="no-print border-t border-line bg-paper">
+          {route.name !== 'data' && (
+            <div className="mx-auto w-full max-w-[76rem] px-4 pt-4 empty:hidden sm:px-6 lg:px-10">
+              <AppUpdateNotice compact />
+            </div>
+          )}
           <div className="mx-auto flex w-full max-w-[76rem] flex-col items-center gap-x-3 gap-y-0.5 px-4 py-5 text-center text-[0.8125rem] text-ink-muted sm:flex-row sm:justify-center sm:px-6 lg:px-10">
             <p className="flex items-center gap-1.5 font-medium text-ink-soft">
               <IconDevice size={15} className="shrink-0" />
@@ -120,8 +127,8 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
             </p>
             <p>
               Очистка данных сайта их удалит.{' '}
-              <a href={paths.about()} className="font-semibold text-ink-soft underline underline-offset-2 hover:text-ink">
-                Подробнее
+              <a href={paths.data()} className="font-semibold text-ink-soft underline underline-offset-2 hover:text-ink">
+                Резервная копия
               </a>
             </p>
           </div>
@@ -138,7 +145,10 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   )
 }
 
-/** Пункт верхней навигации: текущий раздел отмечен линией снизу и цветом текста, а не только цветом. */
+/**
+ * Пункт верхней навигации. Текущий раздел — зелёная «таблетка» и жирный тёмно-зелёный текст:
+ * отмечен формой, а не только цветом.
+ */
 function TopLink({
   href,
   active,
@@ -155,10 +165,8 @@ function TopLink({
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cx(
-        'relative flex min-h-11 items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 text-[0.9375rem] font-semibold whitespace-nowrap transition-colors min-[360px]:px-2 sm:px-3',
-        'after:absolute after:inset-x-1.5 min-[360px]:after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:content-[""] sm:after:inset-x-3',
-        // Графитовая полоса: текущий раздел — белый текст и кобальтовая линия, остальные — приглушены.
-        active ? 'text-white after:bg-brand-on-dark' : 'text-white/70 after:bg-transparent hover:bg-white/8 hover:text-white',
+        'flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold whitespace-nowrap transition-colors min-[360px]:px-3 min-[360px]:text-[0.9375rem] sm:px-4',
+        active ? 'bg-brand-tint text-brand-strong' : 'text-ink-soft hover:bg-sunken hover:text-ink',
         className,
       )}
     >

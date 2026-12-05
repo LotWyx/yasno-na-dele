@@ -35,7 +35,7 @@ test('S1-01: отказ IndexedDB перед публикацией не пуб�
   const dialog = page.getByRole('dialog', { name: 'Опубликовать версию 3?' })
   await expect(dialog).toContainText('Название в подтверждении')
   await dialog.getByRole('button', { name: 'Опубликовать версию 3' }).click()
-  await expect(page.getByText(/Публикация отменена: последние правки не сохранились/)).toBeVisible()
+  await expect(page.getByText(/Версия не опубликована: последние правки не сохранились/)).toBeVisible()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { level: 1, name: 'Черновик версии 3' })).toBeVisible()
   await expect(title).toHaveValue('Название в подтверждении')
@@ -249,25 +249,25 @@ test('S1-06: список из 30 шагов заменяет пустую за�
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `Шаг номер ${i + 1}.`).join('\n')
 
   await page.getByRole('button', { name: 'Вставить списком' }).click()
-  const area = page.getByLabel('Вставьте список шагов')
+  const area = page.getByLabel('Вставьте список действий')
   await area.fill(lines(31))
-  await expect(page.getByRole('button', { name: 'Добавить 31 шаг' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Добавить 31 действие' })).toBeDisabled()
   await expect(page.getByText(/В списке 31, сейчас можно добавить\s+ещё 30/)).toBeVisible()
 
   await area.fill(lines(29))
-  await expect(page.getByRole('button', { name: 'Добавить 29 шагов' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Добавить 29 действий' })).toBeEnabled()
 
   await area.fill(lines(30))
-  await page.getByRole('button', { name: 'Добавить 30 шагов' }).click()
+  await page.getByRole('button', { name: 'Добавить 30 действий' }).click()
   await expect(stepFields(page)).toHaveCount(30)
   await expect(page.getByText('30 из 30')).toBeVisible()
   await expect(stepFields(page).first()).toHaveValue('Шаг номер 1.')
   await expect(saved(page)).toBeVisible()
 
   // Тридцать первый не добавляется.
-  await page.getByRole('button', { name: 'Добавить шаг' }).click()
+  await page.getByRole('button', { name: 'Добавить действие' }).click()
   await expect(stepFields(page)).toHaveCount(30)
-  await expect(page.getByText(/не больше 30 шагов/).first()).toBeVisible()
+  await expect(page.getByText(/не больше 30 действий/).first()).toBeVisible()
 })
 
 test('S1-05: длинные слова без пробелов не раздвигают узкий экран', async ({ page }) => {

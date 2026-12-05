@@ -7,7 +7,7 @@ export function plural(n: number, forms: readonly [string, string, string]): str
   return forms[2]
 }
 
-export const countSteps = (n: number) => `${n} ${plural(n, ['шаг', 'шага', 'шагов'])}`
+export const countSteps = (n: number) => `${n} ${plural(n, ['действие', 'действия', 'действий'])}`
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })

@@ -50,7 +50,7 @@ export function Hint({
         className,
       )}
     >
-      <IconInfo size={18} className="mt-2.5 hidden text-brand sm:block" />
+      <IconInfo size={18} className="mt-2.5 hidden text-brand-strong sm:block" />
       <div className="grid min-w-0 gap-1 py-2 wrap-anywhere">
         <p className="font-semibold text-brand-strong">{title}</p>
         {children}

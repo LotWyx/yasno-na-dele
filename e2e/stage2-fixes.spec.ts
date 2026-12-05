@@ -34,7 +34,7 @@ type StoredSession = {
 type StoredVersion = { id: string; steps: Array<{ stepId: string; text: string }> }
 
 const stepHeading = (page: Page, n: number, total = 5) =>
-  page.getByRole('heading', { level: 1, name: `Шаг ${n} из ${total}` })
+  page.getByRole('heading', { level: 1, name: `Действие ${n} из ${total}` })
 const reviewHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'Проверка перед завершением' })
 const resultsHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /Итоги испытания/ })
 const outcome = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
@@ -205,11 +205,11 @@ test.describe('S2-03: завершение испытания', () => {
     await holdStore(page, 'sessions')
     await finishButton(page).click()
     // Попытка открыть первый шаг и изменить отметку, пока завершение ждёт базу.
-    const firstRow = page.getByRole('button', { name: /Шаг 1\./ })
+    const firstRow = page.getByRole('button', { name: /Действие 1\./ })
     await expect(firstRow).toBeDisabled()
     await firstRow.click({ force: true })
     await expect(reviewHeading(page)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'К шагам' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'К действиям' })).toBeDisabled()
 
     await releaseStore(page)
     await expect(resultsHeading(page)).toBeVisible()
@@ -226,13 +226,13 @@ test.describe('S2-03: завершение испытания', () => {
     await holdStore(page, 'sessions')
     await breakWrites(page, 'sessions')
     await finishButton(page).click()
-    await expect(page.getByRole('button', { name: /Шаг 1\./ })).toBeDisabled()
+    await expect(page.getByRole('button', { name: /Действие 1\./ })).toBeDisabled()
     await releaseStore(page)
     await expect(page.getByText('Не удалось завершить испытание').first()).toBeVisible()
     await expect(reviewHeading(page)).toBeVisible()
 
     await repairWrites(page)
-    await page.getByRole('button', { name: /Шаг 1\./ }).click()
+    await page.getByRole('button', { name: /Действие 1\./ }).click()
     await expect(stepHeading(page, 1)).toBeVisible()
     await choose(page, 'С помощью')
     await expect(saved(page)).toBeVisible()
@@ -329,7 +329,7 @@ test.describe('S2-06: итоги без оснований для вывода',
     await finishButton(page).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Завершить испытание' }).click()
     await expect(resultsHeading(page)).toBeVisible()
-    await expect(page.getByText('Ни один шаг не проверен')).toBeVisible()
+    await expect(page.getByText('Ни одно действие не проверено')).toBeVisible()
     await expect(page.getByText(/сработал/)).toHaveCount(0)
   })
 
@@ -340,7 +340,7 @@ test.describe('S2-06: итоги без оснований для вывода',
     for (let i = 1; i <= 5; i++) await next(page).click()
     await finishButton(page).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Завершить испытание' }).click()
-    await expect(page.getByText('Ни один шаг не проверен')).toBeVisible()
+    await expect(page.getByText('Ни одно действие не проверено')).toBeVisible()
     await expect(page.getByText(/сработал/)).toHaveCount(0)
   })
 
@@ -351,7 +351,7 @@ test.describe('S2-06: итоги без оснований для вывода',
     for (let i = 1; i <= 5; i++) await next(page).click()
     await finishButton(page).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Завершить испытание' }).click()
-    await expect(page.getByText('Затруднений не отмечено на 1 проверенном шаге из 5')).toBeVisible()
+    await expect(page.getByText('Затруднений не отмечено в 1 проверенном действии из 5')).toBeVisible()
     await expect(page.getByText(/сработал/)).toHaveCount(0)
   })
 })
@@ -389,7 +389,7 @@ for (const width of [320, 375]) {
     for (let i = 1; i <= 5; i++) await next(page).click()
     await expect(reviewHeading(page)).toBeVisible()
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
-    await inside('К шагам', page.getByRole('button', { name: 'К шагам' }))
+    await inside('К действиям', page.getByRole('button', { name: 'К действиям' }))
     await inside('Завершить', finishButton(page))
   })
 }
@@ -400,7 +400,7 @@ test('S2-08: на 320 px проверка показывает формулир�
   await startDemoTrial(page)
   for (let i = 1; i <= 5; i++) await next(page).click()
   await expect(reviewHeading(page)).toBeVisible()
-  const rows = page.getByRole('list', { name: 'Шаги и отметки' }).getByRole('button')
+  const rows = page.getByRole('list', { name: 'Действия и отметки' }).getByRole('button')
   await expect(rows).toHaveCount(5)
   for (const row of await rows.all()) {
     const text = row.locator('[data-step-text]')

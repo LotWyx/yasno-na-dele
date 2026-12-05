@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { checkConsole, createPublished, horizontalOverflow, loadDemo, publishButton, readStored, runTrial, stepFields } from './helpers'
+import { checkConsole, createPublished, horizontalOverflow, loadDemo, publishButton, readStored, runTrial, stepFields, expectTaskSaved } from './helpers'
 
 /** Вкладка раздела инструкции (этап 4: разделы — вкладками в контексте инструкции). */
 const sectionTab = (page: Page, name: string) =>
@@ -38,10 +38,10 @@ test('сквозной путь: v1 → испытание → затрудне�
 
   // Страница инструкции ведёт к замечаниям.
   await sectionTab(page, 'Замечания').click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Замечания по шагам' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Замечания по действиям' })).toBeVisible()
   const problem = card(page, STEPS[2]!)
   await expect(page.locator('article')).toHaveCount(1)
-  await expect(problem.getByText('Затруднение в 2 из 2 испытаний, где шаг отмечен')).toBeVisible()
+  await expect(problem.getByText('Затруднение в 2 из 2 испытаний, где действие отмечено')).toBeVisible()
   await expect(problem.getByText('Неясное количество: 1')).toBeVisible()
   await expect(problem.getByText('«Спросил, сколько воды»')).toBeVisible()
   await expect(problem.getByRole('link', { name: /^Испытание от/ })).toHaveCount(2)
@@ -51,7 +51,7 @@ test('сквозной путь: v1 → испытание → затрудне�
   await problem.getByRole('button', { name: 'Создать задачу' }).click()
   await problem.getByLabel(/Что исправить/).fill('Указать, сколько воды наливать')
   await problem.getByRole('button', { name: 'Сохранить задачу' }).click()
-  await expect(problem.getByText('Указать, сколько воды наливать')).toBeVisible()
+  await expectTaskSaved(problem, 'Указать, сколько воды наливать')
   await expect(problem.getByRole('radio', { name: 'Новая' })).toBeChecked()
   await problem.locator('label', { hasText: 'В работе' }).click()
   await expect(problem.getByRole('radio', { name: 'В работе' })).toBeChecked()
@@ -62,7 +62,7 @@ test('сквозной путь: v1 → испытание → затрудне�
   // «Внести правку» — в черновик, к нужному шагу; опубликованная версия не меняется.
   await problem.getByRole('link', { name: /Внести правку/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Черновик версии 2' })).toBeVisible()
-  await expect(page.getByText('Правка по замечанию: шаг 3')).toBeVisible()
+  await expect(page.getByText('Правка по замечанию: действие 3')).toBeVisible()
   await expect(stepFields(page).nth(2)).toBeFocused()
   await stepFields(page).nth(2).fill('Налейте горячую воду до половины кружки.')
   await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
@@ -110,7 +110,7 @@ test('замечания читаются без горизонтальной п
     'Очень длинный шаг с подробным описанием действия, которое нужно выполнить аккуратно и без спешки, придерживая предмет обеими руками.',
   ])
   await runTrial(page, 1, ['С помощью', 'Не получилось'], {
-    1: { reasons: ['Неясно, когда шаг закончен', 'Не найден предмет'], note: 'Длинная заметка '.repeat(14).trim() },
+    1: { reasons: ['Неясно, когда действие закончено', 'Не найден предмет'], note: 'Длинная заметка '.repeat(14).trim() },
   })
   for (const [width, height] of [
     [320, 700],
@@ -138,7 +138,7 @@ test('пример показывает весь цикл: замечания, �
   await sectionTab(page, 'Замечания').click()
   await expect(page.getByText('Вымышленный пример').first()).toBeVisible()
   const cut = card(page, 'Разделите банан на небольшие кусочки.')
-  await expect(cut.getByText('Затруднение в 3 из 3 испытаний, где шаг отмечен')).toBeVisible()
+  await expect(cut.getByText('Затруднение в 3 из 3 испытаний, где действие отмечено')).toBeVisible()
   await expect(cut.getByRole('radio', { name: 'Исправлено' })).toBeChecked()
   await expect(cut.getByText(/В версии 2 формулировка другая/)).toBeVisible()
   await expect(card(page, 'Добавьте немного йогурта и перемешайте.').getByRole('radio', { name: 'Проверить повторно' })).toBeChecked()
@@ -158,7 +158,7 @@ test('пример показывает весь цикл: замечания, �
   await expect(third.getByText('Формулировка изменена')).toBeVisible()
   await expect(third.getByText('Затруднение в 3 из 3')).toBeVisible()
   await expect(third.getByText('Затруднение в 0 из 3')).toBeVisible()
-  await expect(third.getByText(/затруднений на шаге меньше/)).toBeVisible()
+  await expect(third.getByText(/затруднений с этим действием меньше/)).toBeVisible()
   await expect(rows.nth(0).getByText('Без изменений')).toBeVisible()
   // Ни одна формулировка не утверждает доказанного улучшения.
   await expect(page.getByText(/доказ(ано|анно)|эффективн(ее|ость доказана)|стала лучше/i)).toHaveCount(0)

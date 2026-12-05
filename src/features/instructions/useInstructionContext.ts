@@ -21,7 +21,7 @@ export function useInstructionContext(id: string): InstructionContext | null {
   return useMemo(() => {
     const instruction = snapshot?.instructions.find((i) => i.id === id)
     if (!snapshot || !instruction) return null
-    const summary = summarize(instruction, snapshot.versions, snapshot.drafts, snapshot.tamperedVersionIds)
+    const summary = summarize(instruction, snapshot.versions, snapshot.drafts, snapshot.tamperedVersionIds, snapshot.mediaMissingVersionIds)
     const sessions = snapshot.sessions.filter((s) => s.instructionId === id)
     const healthy = sessions.filter((s) => !snapshot.corruptSessionIds.has(s.id))
     const cards = buildProblemCards(

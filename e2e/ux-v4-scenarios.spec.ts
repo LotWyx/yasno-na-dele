@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { checkConsole, createPublished, publishButton, runTrial, stepFields, track } from './helpers'
+import { checkConsole, createPublished, publishButton, runTrial, stepFields, track, expectTaskSaved } from './helpers'
 
 /**
  * Этап 4, сценарий B из ТЗ: реальная работа на двух устройствах (два профиля браузера) через новый
@@ -76,12 +76,12 @@ test('сценарий B: два устройства, v1 → испытание
   await expect(editor.page.getByRole('region', { name: 'Разберите замечания' })).toBeVisible()
   await tab(editor.page, 'Замечания').click()
   const card = editor.page.locator('article', { hasText: STEPS[1]! })
-  await expect(card.getByText('Затруднение в 2 из 2 испытаний, где шаг отмечен')).toBeVisible()
+  await expect(card.getByText('Затруднение в 2 из 2 испытаний, где действие отмечено')).toBeVisible()
   await expect(card.getByText('«Спросил, сколько заварки»')).toBeVisible()
   await card.getByRole('button', { name: 'Создать задачу' }).click()
   await card.getByLabel(/Что исправить/).fill('Указать количество заварки в ложках')
   await card.getByRole('button', { name: 'Сохранить задачу' }).click()
-  await expect(card.getByText('Указать количество заварки в ложках')).toBeVisible()
+  await expectTaskSaved(card, 'Указать количество заварки в ложках')
 
   // 10–11. Исправить текст и опубликовать v2.
   await card.getByRole('link', { name: /Внести правку/ }).click()

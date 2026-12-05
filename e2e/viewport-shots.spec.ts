@@ -11,7 +11,7 @@ test('экраны в видимой области', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Фруктовый десерт' })).toBeVisible()
   await page.screenshot({ path: `${dir}/vp-${name}-instruction.png` })
   await page.getByRole('link', { name: 'Внести правки' }).click()
-  const step = page.getByRole('textbox', { name: 'Шаг 2 из 5' })
+  const step = page.getByRole('textbox', { name: 'Действие 2 из 5' })
   await step.fill('Очистите банан от кожуры полностью.')
   await step.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${dir}/vp-${name}-editor.png` })

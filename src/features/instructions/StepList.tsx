@@ -1,10 +1,12 @@
 import { Badge } from '../../components/ui/Badge'
 import type { StepDiff } from '../../domain/diff'
+import { IMAGE_CHANGE_LABEL } from '../../domain/media'
 import type { Step } from '../../domain/types'
+import { StepImage } from '../media/StepImage'
 
 /**
  * Шаги опубликованной версии как документ: номера стоят на оси шагов, текст — крупно.
- * Изменённые и новые шаги отмечены кобальтом на оси и словами, а не только цветом.
+ * Изменённые и новые шаги отмечены зелёным на оси и словами, а не только цветом.
  */
 export function StepList({
   steps,
@@ -20,7 +22,8 @@ export function StepList({
       {steps.map((step, index) => {
         const previous = diff?.changed.get(step.stepId)
         const isNew = diff?.added.has(step.stepId) ?? false
-        const marked = previous !== undefined || isNew
+        const imageChanged = diff?.imageChanged.get(step.stepId)
+        const marked = previous !== undefined || isNew || imageChanged !== undefined
         return (
           <li
             key={step.stepId}
@@ -34,10 +37,12 @@ export function StepList({
             </span>
             <div className="grid min-w-0 gap-2">
               <p className="text-lg leading-snug wrap-anywhere text-ink sm:text-xl sm:leading-snug">
-                <span className="sr-only">Шаг {index + 1}. </span>
+                <span className="sr-only">Действие {index + 1}. </span>
                 {step.text}
               </p>
-              {isNew && <ChangeTag>Новый шаг</ChangeTag>}
+              {step.image && <StepImage image={step.image} stepNumber={index + 1} className="mt-1" />}
+              {isNew && <ChangeTag>Новое действие</ChangeTag>}
+              {imageChanged && <ChangeTag>{IMAGE_CHANGE_LABEL[imageChanged]}</ChangeTag>}
               {previous !== undefined && (
                 <>
                   <ChangeTag>Формулировка изменена</ChangeTag>

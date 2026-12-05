@@ -24,6 +24,9 @@ export type SpotlightLayout = {
 
 const NOT_READY: SpotlightLayout = { ready: false, hole: null, radius: 0, card: null, animate: false }
 
+/** Длительность переезда отверстия — `.spotlight-hole[data-animate]` в index.css (280 мс) с запасом. */
+const HOLE_MOVE_MS = 300
+
 const rectOf = (element: Element): Rect => {
   const r = element.getBoundingClientRect()
   return { top: r.top, left: r.left, width: r.width, height: r.height }
@@ -83,6 +86,11 @@ type Options = {
  */
 export function useTourPosition({ rootRef, cardRef, safeAreaRef, element, enabled, stepKey, resetHole }: Options) {
   const [layout, setLayout] = useState<SpotlightLayout>(NOT_READY)
+  // Текущее положение — для решения, переезжает ли отверстие (без побочных эффектов в setState).
+  const current = useRef(layout)
+  useEffect(() => {
+    current.current = layout
+  }, [layout])
   // Окно изменило размер (поворот, другая ширина): вёрстка перестроена — элемент снова приводится в поле зрения.
   const [viewportKey, setViewportKey] = useState(0)
   const lastStep = useRef<string | null>(null)
@@ -170,7 +178,18 @@ export function useTourPosition({ rootRef, cardRef, safeAreaRef, element, enable
         }
       }
       if (cancelled) return
-      setLayout((prev) => measure(prev.hole !== null && !resetHole && !prefersReducedMotion()) ?? prev)
+      const prev = current.current
+      const next = measure(prev.hole !== null && !resetHole && !prefersReducedMotion())
+      if (next && next.animate && prev.hole && next.hole && !sameRect(prev.hole, next.hole)) {
+        // Отверстие плавно переезжает на той же странице. Карточка ждёт, пока оно встанет на место:
+        // иначе она уже на новом месте, а подсветка ещё на старом — карточка «оторвана» от элемента.
+        setLayout({ ...next, ready: false })
+        await new Promise((resolve) => window.setTimeout(resolve, HOLE_MOVE_MS))
+        if (cancelled) return
+        setLayout({ ...(measure(false) ?? next), animate: true })
+      } else if (next) {
+        setLayout(next)
+      }
       tracking = true
     }
     void settle()

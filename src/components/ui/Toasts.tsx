@@ -19,7 +19,7 @@ export function InlineToasts({ className, hold = false }: { className?: string; 
           key={t.id}
           data-toast
           className={cx(
-            'flex items-center gap-3 rounded-[var(--radius-lg)] border py-1 pr-1 pl-4 text-sm font-medium motion-safe:animate-[rise-in_180ms_var(--ease-out)]',
+            'flex items-center gap-3 rounded-[var(--radius-lg)] border py-0.5 pr-0.5 pl-4 text-sm font-medium motion-safe:animate-[rise-in_180ms_var(--ease-out)]',
             t.tone === 'error' ? 'border-red-line bg-red-tint text-red-ink' : 'border-brand-tint-strong bg-brand-tint text-brand-strong',
           )}
         >
@@ -30,7 +30,7 @@ export function InlineToasts({ className, hold = false }: { className?: string; 
           {t.action && (
             <button
               type="button"
-              className="min-h-11 shrink-0 rounded-[var(--radius-sm)] px-3 font-semibold underline-offset-4 hover:underline"
+              className="min-h-12 shrink-0 rounded-[var(--radius-sm)] px-3 font-semibold underline-offset-4 hover:underline"
               onClick={() => {
                 t.action?.run()
                 dismiss(t.id)
@@ -42,7 +42,7 @@ export function InlineToasts({ className, hold = false }: { className?: string; 
           <button
             type="button"
             aria-label="Закрыть сообщение"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] opacity-75 hover:opacity-100"
+            className="inline-flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-sm)] opacity-75 hover:opacity-100"
             onClick={() => dismiss(t.id)}
           >
             <IconClose size={16} />

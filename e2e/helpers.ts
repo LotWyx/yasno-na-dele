@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 
 /** Общие помощники браузерных регрессионных сценариев. */
 
@@ -30,8 +30,18 @@ export function checkConsole() {
   })
 }
 
-export const stepFields = (page: Page) => page.getByRole('textbox', { name: /^Шаг \d+ из \d+$/ })
+export const stepFields = (page: Page) => page.getByRole('textbox', { name: /^Действие \d+ из \d+$/ })
 export const saved = (page: Page) => page.getByText(/Сохранено в/).filter({ visible: true })
+
+/**
+ * Задача редактору записана: форма закрылась и текст показан в карточке. Одного getByText мало —
+ * он находит и сам текст в поле формы (React дублирует value в содержимое textarea), то есть
+ * проходит, пока запись ещё идёт.
+ */
+export async function expectTaskSaved(card: Locator, text: string) {
+  await expect(card.getByLabel(/Что исправить/)).toHaveCount(0)
+  await expect(card.locator('p', { hasText: text })).toBeVisible()
+}
 export const saveFailed = (page: Page) => page.getByText(/Не удалось сохранить в браузере/).filter({ visible: true }).first()
 /** «Повторить» в статусе сохранения (в шапке на широком экране, в нижней панели на телефоне). */
 export const retryButton = (page: Page) =>
@@ -66,6 +76,26 @@ export async function repairWrites(page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as { __originalPut?: IDBObjectStore['put'] }
     if (w.__originalPut) IDBObjectStore.prototype.put = w.__originalPut
+  })
+}
+
+/** Отказ записи изображения (таблица media пишется через add): как при переполнении хранилища. */
+export async function breakMediaWrites(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __originalAdd?: IDBObjectStore['add'] }
+    w.__originalAdd ??= IDBObjectStore.prototype.add
+    const original = w.__originalAdd
+    IDBObjectStore.prototype.add = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['add']>) {
+      if (this.name === 'media') throw new DOMException('Simulated write failure', 'QuotaExceededError')
+      return original.apply(this, args)
+    }
+  })
+}
+
+export async function repairMediaWrites(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __originalAdd?: IDBObjectStore['add'] }
+    if (w.__originalAdd) IDBObjectStore.prototype.add = w.__originalAdd
   })
 }
 
@@ -202,8 +232,8 @@ export async function createPublished(page: Page, title: string, steps: string[]
   await expect(page.getByRole('heading', { level: 1, name: 'Новая инструкция' })).toBeVisible()
   await page.getByLabel('Название').fill(title)
   await page.getByRole('button', { name: 'Вставить списком' }).click()
-  await page.getByLabel('Вставьте список шагов').fill(steps.join('\n'))
-  await page.getByRole('button', { name: /^Добавить \d+ шаг/ }).click()
+  await page.getByLabel('Вставьте список действий').fill(steps.join('\n'))
+  await page.getByRole('button', { name: /^Добавить \d+ действи/ }).click()
   await expect(stepFields(page)).toHaveCount(steps.length)
   await publishButton(page).click()
   await page.getByRole('dialog', { name: 'Опубликовать версию 1?' }).getByRole('button', { name: 'Опубликовать версию 1' }).click()
@@ -226,7 +256,7 @@ export async function runTrial(
   await page.getByRole('button', { name: `Начать испытание версии ${versionNumber}` }).click()
   const sessionId = /#\/trials\/([0-9a-f-]+)/.exec((await page.waitForURL(/#\/trials\//), page.url()))?.[1]
   for (const [i, mark] of marks.entries()) {
-    await expect(page.getByRole('heading', { level: 1, name: `Шаг ${i + 1} из ${marks.length}` })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: `Действие ${i + 1} из ${marks.length}` })).toBeVisible()
     if (mark) {
       await page.locator('label', { has: page.getByRole('radio', { name: mark, exact: true }) }).click()
       for (const reason of extra[i]?.reasons ?? []) {

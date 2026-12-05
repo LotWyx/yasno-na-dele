@@ -1,14 +1,24 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { navigate, paths } from '../app/router'
 import { trackBottomBar } from '../components/layout/bottomBar'
+import { fitStickyTop } from '../components/layout/stickyTop'
 import { Page, PageHeader } from '../components/layout/Page'
 import { Callout } from '../components/ui/Callout'
 import { Hint } from '../components/ui/Hint'
 import { Button } from '../components/ui/Button'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { AutoTextArea, FieldShell, TextInput } from '../components/ui/Field'
-import { IconList, IconLock, IconPlus, IconRestore } from '../components/ui/icons'
-import { DraftConflictError, DraftNotSavedError, StaleDraftError } from '../db/repository'
+import { IconCheck, IconImage, IconList, IconLock, IconPlus, IconRestore, IconSearch } from '../components/ui/icons'
+import { db } from '../db/database'
+import { MediaUnavailableError } from '../db/media'
+import {
+  checkAfterFailedPublish,
+  DraftConflictError,
+  DraftNotSavedError,
+  StaleDraftError,
+  type PublishFailureState,
+} from '../db/repository'
+import type { ClarityHint } from '../domain/clarity'
 import { diffContent } from '../domain/diff'
 import {
   appendStepLines,
@@ -20,10 +30,15 @@ import {
   moveStep,
   removeStep,
   roomForStepList,
+  updateStepImage,
   updateStepText,
 } from '../domain/draft'
-import { validateDraftForPublish, type PublishProblem } from '../domain/publish'
+import { PublishValidationError, validateDraftForPublish, type PublishProblem } from '../domain/publish'
 import { LIMITS, type Draft } from '../domain/types'
+import { ClarityPanel } from '../features/clarity/ClarityPanel'
+import { StepClarityHints } from '../features/clarity/StepClarityHints'
+import { hintCountLabel } from '../features/clarity/format'
+import { useClarity } from '../features/clarity/useClarity'
 import { DemoBadge, DraftBadge } from '../features/instructions/badges'
 import { describeDiff } from '../features/instructions/describeDiff'
 import { countSteps } from '../features/instructions/format'
@@ -32,12 +47,18 @@ import { ConflictNotice } from '../features/instructions/editor/ConflictNotice'
 import { PublishPanel } from '../features/instructions/editor/PublishPanel'
 import { SaveIndicator } from '../features/instructions/editor/SaveIndicator'
 import { StepEditorRow, type StepRowHandlers } from '../features/instructions/editor/StepEditorRow'
+import { keepImageForUndo } from '../features/instructions/editor/imageUndo'
+import { IMAGE_PRIVACY_NOTE } from '../features/instructions/editor/StepImageEditor'
 import { SaveFailedError, useDraftEditor } from '../features/instructions/editor/useDraftEditor'
 import { useLibrary } from '../stores/libraryStore'
 import { toast } from '../stores/toastStore'
 import { NotFoundPage } from './NotFoundPage'
 
-type FocusRequest = { stepId: string; part: 'text' | 'up' | 'down'; caret?: number | 'end' }
+const NO_HINTS: ReadonlyArray<ClarityHint> = []
+
+const UNDO_IMAGE_FAILED = 'Не удалось вернуть изображение: браузер не дал его записать. Добавьте изображение заново.'
+
+type FocusRequest = { stepId: string; part: 'text' | 'up' | 'down' | 'alt'; caret?: number | 'end' }
 
 export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: string }) {
   const snapshot = useLibrary((s) => s.snapshot)
@@ -50,6 +71,9 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [announcement, setAnnouncement] = useState('')
+  const [clarityOpen, setClarityOpen] = useState(false)
+  /** Действия, у которых подсказки раскрыты под полем. */
+  const [openHintSteps, setOpenHintSteps] = useState<ReadonlySet<string>>(() => new Set())
 
   const nodes = useRef(new Map<string, HTMLElement>())
   const pendingFocus = useRef<FocusRequest | null>(null)
@@ -57,6 +81,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
   const stepsHeadingRef = useRef<HTMLHeadingElement>(null)
+  const clarityHeadingRef = useRef<HTMLHeadingElement>(null)
 
   const instruction = snapshot?.instructions.find((i) => i.id === id)
   const versions = useMemo(() => snapshot?.versions.filter((v) => v.instructionId === id) ?? [], [snapshot, id])
@@ -67,6 +92,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
 
   const problems = useMemo(() => (draft ? validateDraftForPublish(draft, base) : []), [draft, base])
   const diff = useMemo(() => (draft && base ? diffContent(base, draft) : null), [draft, base])
+  const clarity = useClarity(draft?.steps)
 
   // После перестановки или добавления возвращаем фокус туда, где его ждёт пользователь.
   useLayoutEffect(() => {
@@ -136,7 +162,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
         <Callout
           tone="danger"
           role="alert"
-          title="Черновик повреждён: у нескольких шагов одинаковый идентификатор"
+          title="Черновик повреждён: у нескольких действий одинаковый идентификатор"
           actions={
             <Button
               variant="primary"
@@ -144,29 +170,29 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
                 update((d) => ({ ...d, steps: separateDuplicateSteps(d.steps) }), { immediate: true })
               }
             >
-              Разделить повторяющиеся шаги
+              Разделить повторяющиеся действия
             </Button>
           }
         >
           <p>
-            Шаги {repeatedSteps.map((i) => i + 1).join(', ')} записаны под тем же внутренним идентификатором, что и шаг выше.
-            Такой черновик нельзя опубликовать: испытание не сможет однозначно сослаться на шаг. Опубликованные версии не
-            затронуты.
+            Действия {repeatedSteps.map((i) => i + 1).join(', ')} записаны под тем же внутренним идентификатором, что и
+            действие выше. Такой черновик нельзя опубликовать: испытание не сможет однозначно сослаться на действие.
+            Опубликованные версии не затронуты.
           </p>
           <p>
-            «Разделить» даст повторяющимся шагам собственные идентификаторы. Текст всех шагов сохранится, после этого их
-            можно править и публиковать как обычно.
+            Кнопка «Разделить» даст повторяющимся действиям собственные идентификаторы. Текст всех действий сохранится.
+            После этого их можно править и публиковать как обычно.
           </p>
         </Callout>
-        <ol className="surface mt-6 grid divide-y divide-line" aria-label="Шаги черновика">
+        <ol className="surface mt-6 grid divide-y divide-line" aria-label="Действия черновика">
           {draft.steps.map((step, index) => (
             <li key={index} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
               <span aria-hidden="true" className="margin-number" data-mark={repeatedSteps.includes(index)}>
                 {index + 1}
               </span>
               <p className="wrap-anywhere">
-                <span className="sr-only">Шаг {index + 1}. </span>
-                {step.text || <span className="text-ink-muted">Пустой шаг</span>}
+                <span className="sr-only">Действие {index + 1}. </span>
+                {step.text || <span className="text-ink-muted">Пустое действие</span>}
               </p>
             </li>
           ))}
@@ -187,8 +213,8 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
   const retrySave = () => void flush().catch(() => {})
 
   const announceFull = () => {
-    setAnnouncement(`В инструкции может быть не больше ${LIMITS.stepsMax} шагов.`)
-    toast.error(`В инструкции может быть не больше ${LIMITS.stepsMax} шагов. Разделите её на две.`)
+    setAnnouncement(`В инструкции может быть не больше ${LIMITS.stepsMax} действий.`)
+    toast.error(`В инструкции может быть не больше ${LIMITS.stepsMax} действий. Разделите её на две.`)
   }
   const hasRoomFor = (count: number) => {
     if (draft.steps.length + count <= LIMITS.stepsMax) return true
@@ -218,7 +244,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
         return insertStepsAt(updateStepText(steps, stepId, `${before}${first}`), index + 1, created)
       })
       pendingFocus.current = { stepId: last?.stepId ?? stepId, part: 'text', caret: 'end' }
-      setAnnouncement(`Добавлено шагов: ${lines.length}.`)
+      setAnnouncement(`Добавлено действий: ${lines.length}.`)
     },
     onRemoveEmpty: (stepId) => {
       const index = draft.steps.findIndex((s) => s.stepId === stepId)
@@ -232,7 +258,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
       if (target === index) return
       setSteps((steps) => moveStep(steps, stepId, delta))
       pendingFocus.current = { stepId, part: from === 'button' ? (delta < 0 ? 'up' : 'down') : 'text' }
-      setAnnouncement(`Шаг перемещён на позицию ${target + 1} из ${draft.steps.length}.`)
+      setAnnouncement(`Действие перемещено на позицию ${target + 1} из ${draft.steps.length}.`)
     },
     onRemove: (stepId) => {
       const index = draft.steps.findIndex((s) => s.stepId === stepId)
@@ -242,11 +268,45 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
       setSteps((steps) => removeStep(steps, stepId))
       if (neighbour) pendingFocus.current = { stepId: neighbour.stepId, part: 'text', caret: 'end' }
       else addButtonRef.current?.focus()
-      toast.info(`Шаг ${index + 1} удалён.`, {
+      const ensureImage = removed.image ? keepImageForUndo(removed.image) : null
+      const putBack = () =>
+        setSteps((steps) => (steps.some((s) => s.stepId === removed.stepId) ? steps : insertStepsAt(steps, index, [removed])))
+      toast.info(`Действие ${index + 1} удалено.`, {
         label: 'Вернуть',
-        run: () => setSteps((steps) => (steps.some((s) => s.stepId === removed.stepId) ? steps : insertStepsAt(steps, index, [removed]))),
+        run: () => {
+          if (!ensureImage) return putBack()
+          void ensureImage().then((ok) => {
+            if (ok) putBack()
+            else toast.error(UNDO_IMAGE_FAILED)
+          })
+        },
       })
     },
+    onImage: (stepId, image) => {
+      const index = draft.steps.findIndex((s) => s.stepId === stepId)
+      const previous = draft.steps[index]?.image
+      setSteps((steps) => updateStepImage(steps, stepId, image))
+      if (image) {
+        pendingFocus.current = { stepId, part: 'alt' }
+        setAnnouncement(`Изображение добавлено к действию ${index + 1}. Опишите, что на нём видно.`)
+      } else if (previous) {
+        pendingFocus.current = { stepId, part: 'text', caret: 'end' }
+        const ensureImage = keepImageForUndo(previous)
+        toast.info(`Изображение убрано из действия ${index + 1}.`, {
+          label: 'Вернуть',
+          run: () =>
+            void ensureImage().then((ok) => {
+              if (ok) setSteps((steps) => updateStepImage(steps, stepId, previous))
+              else toast.error(UNDO_IMAGE_FAILED)
+            }),
+        })
+      }
+    },
+    onImageAlt: (stepId, alt) =>
+      setSteps(
+        (steps) => steps.map((s) => (s.stepId === stepId && s.image ? { ...s, image: { ...s.image, alt } } : s)),
+        false,
+      ),
   }
 
   const addStep = () => {
@@ -261,7 +321,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
     // Единственный пустой шаг-заготовка заменяется списком.
     setSteps((steps) => appendStepLines(steps, lines, LIMITS.stepsMax) ?? steps)
     setBulkOpen(false)
-    setAnnouncement(`Добавлено шагов: ${lines.length}.`)
+    setAnnouncement(`Добавлено действий: ${lines.length}.`)
     stepsHeadingRef.current?.focus()
   }
 
@@ -276,7 +336,60 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
     if (target.kind === 'title') titleRef.current?.focus()
     else if (target.kind === 'description') descriptionRef.current?.focus()
     else if (target.kind === 'step') nodes.current.get(`${target.stepId}:text`)?.focus()
+    else if (target.kind === 'image-alt') nodes.current.get(`${target.stepId}:alt`)?.focus()
     else stepsHeadingRef.current?.focus()
+  }
+
+  const setHintsOpen = (stepId: string, open: boolean) =>
+    setOpenHintSteps((prev) => {
+      if (prev.has(stepId) === open) return prev
+      const next = new Set(prev)
+      if (open) next.add(stepId)
+      else next.delete(stepId)
+      return next
+    })
+
+  /** «Понятно» под действием: подсказка скрыта; если она была последней — фокус возвращается в поле. */
+  const dismissHint = (hint: ClarityHint, last: boolean) => {
+    if (last) pendingFocus.current = { stepId: hint.stepId, part: 'text', caret: 'end' }
+    clarity.dismiss(hint.key)
+    setAnnouncement(`Подсказка «${hint.quote}» скрыта.`)
+  }
+
+  /** Переход от подсказки к шагу: поле в фокусе, фрагмент выделен обычным выделением — текст не меняется. */
+  const goToHint = (hint: ClarityHint, number: number) => {
+    setHintsOpen(hint.stepId, true)
+    const node = nodes.current.get(`${hint.stepId}:text`)
+    if (!(node instanceof HTMLTextAreaElement)) return
+    const value = node.value
+    let range: [number, number] = [value.length, value.length]
+    const exact = value.slice(hint.start, hint.end)
+    if (exact.toLowerCase() === hint.quote.toLowerCase()) range = [hint.start, hint.end]
+    else if (hint.category === 'complexity' && hint.end <= value.length) range = [hint.start, hint.end]
+    else {
+      // Текст успел измениться после анализа — ищем ту же формулировку.
+      const at = value.toLowerCase().indexOf(hint.quote.toLowerCase())
+      if (at >= 0) range = [at, at + hint.quote.length]
+    }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    node.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
+    node.focus({ preventScroll: true })
+    node.setSelectionRange(range[0], range[1])
+    setAnnouncement(
+      range[0] === range[1] ? `Действие ${number}.` : `Действие ${number}: выделено «${value.slice(range[0], range[1])}».`,
+    )
+  }
+
+  const showClarityHints = () => {
+    setConfirmPublish(false)
+    setClarityOpen(true)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const heading = clarityHeadingRef.current
+        heading?.scrollIntoView({ block: 'start' })
+        heading?.focus({ preventScroll: true })
+      }),
+    )
   }
 
   const requestPublish = () => {
@@ -306,7 +419,18 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
     } catch (error) {
       setConfirmPublish(false)
       setShowProblems(true)
-      toast.error(publishErrorMessage(error))
+      if (isKnownPublishError(error)) toast.error(publishErrorMessage(error))
+      else {
+        // Техническая причина — для диагностики; пользователю — что произошло и что делать.
+        // Диагностика для разработчика: имя и текст ошибки строкой (объект Dexie в консоли виден только как «DexieError»).
+        console.error('Публикация не выполнена:', error instanceof Error ? `${error.name}: ${error.message}` : String(error), error)
+        const state = await checkAfterFailedPublish(db, draft)
+        toast.error(unexpectedPublishMessage(state))
+        if (state.kind === 'published') {
+          navigate(paths.instruction(id, state.number))
+          return
+        }
+      }
       if (error instanceof DraftConflictError) {
         requestAnimationFrame(() => document.getElementById('draft-conflict')?.focus())
       }
@@ -343,6 +467,10 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
   const stepError = (stepId: string) =>
     showProblems
       ? problems.find((p) => p.target.kind === 'step' && p.target.stepId === stepId)?.message
+      : undefined
+  const imageError = (stepId: string) =>
+    showProblems
+      ? problems.find((p) => p.target.kind === 'image-alt' && p.target.stepId === stepId)?.message
       : undefined
   const listError = showProblems ? problems.find((p) => p.target.kind === 'steps')?.message : undefined
 
@@ -402,7 +530,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
       )}
       {base && (
         <p className="-mt-3 mb-6 flex max-w-[72ch] gap-2 text-sm text-ink-muted sm:-mt-5">
-          <IconLock size={16} className="mt-0.5 shrink-0 text-brand" />
+          <IconLock size={16} className="mt-0.5 shrink-0 text-brand-strong" />
           <span>
             Черновик начат от версии {base.number}. Правки её не меняют: версия {base.number} остаётся такой, какой её
             видели участники испытаний.
@@ -410,11 +538,11 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
         </p>
       )}
       {!base && (
-        <Hint id="first-draft" title="Как писать шаги" className="mb-6 max-w-[72ch]">
+        <Hint id="first-draft" title="Как писать действия" className="mb-6 max-w-[72ch]">
           <ul className="grid list-disc gap-0.5 pl-4">
-            <li>Один шаг — одно действие, которое можно увидеть: «Налейте воду в чайник».</li>
+            <li>Одно действие — одна операция, которую можно увидеть: «Налейте воду в чайник».</li>
             <li>Называйте предметы и количество так, как их назовёт тот, кто выполняет.</li>
-            <li>Текст сохраняется сам. Публикация фиксирует версию — по ней проводят испытание, менять её уже нельзя.</li>
+            <li>Текст сохраняется сам. Публикация фиксирует версию: по ней проводят испытание, менять её уже нельзя.</li>
           </ul>
         </Hint>
       )}
@@ -481,18 +609,24 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
           <section aria-labelledby="steps-heading" className="grid gap-3 border-t border-line pt-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="steps-heading" ref={stepsHeadingRef} tabIndex={-1} className="text-lg font-semibold outline-none">
-                Шаги
+                Действия
               </h2>
               <span className="text-sm text-ink-muted tabular-nums">
                 {draft.steps.length} из {LIMITS.stepsMax}
               </span>
             </div>
             <p className="-mt-1 mb-1 text-sm text-ink-muted">
-              Одно действие — один шаг.
+              Одна операция — одно действие.
               <span className="hidden sm:inline">
                 {' '}
-                <Kbd>Enter</Kbd> создаёт следующий шаг,{' '}
-                <Kbd>Alt + ↑ ↓</Kbd> переставляют шаг.
+                <Kbd>Enter</Kbd> создаёт следующее действие,{' '}
+                <Kbd>Alt + ↑ ↓</Kbd> переставляют действие.
+              </span>
+            </p>
+            <p className="-mt-1 mb-1 flex gap-2 text-sm text-ink-muted" data-image-privacy>
+              <IconImage size={16} className="mt-0.5 shrink-0" />
+              <span>
+                К действию можно добавить одно изображение. Оно хранится только в этом браузере. {IMAGE_PRIVACY_NOTE}
               </span>
             </p>
             {listError && (
@@ -513,14 +647,27 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
                     isNew={diff?.added.has(step.stepId) ?? false}
                     baseNumber={base?.number ?? null}
                     error={stepError(step.stepId)}
+                    imageError={imageError(step.stepId)}
+                    imageChanged={diff?.imageChanged.get(step.stepId)}
                     handlers={handlers}
                     register={register}
+                    hints={
+                      <StepClarityHints
+                        stepId={step.stepId}
+                        number={index + 1}
+                        hints={clarity.byStep.get(step.stepId) ?? NO_HINTS}
+                        open={openHintSteps.has(step.stepId)}
+                        onOpenChange={(open) => setHintsOpen(step.stepId, open)}
+                        onSelect={(hint) => goToHint(hint, index + 1)}
+                        onDismiss={dismissHint}
+                      />
+                    }
                   />
                 ))}
               </ol>
             ) : (
               <p className="rounded-[var(--radius-lg)] border border-dashed border-line-control px-4 py-8 text-center text-ink-soft">
-                Шагов пока нет. Добавьте первый или вставьте готовый список.
+                Действий пока нет. Добавьте первое или вставьте готовый список.
               </p>
             )}
 
@@ -534,7 +681,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
             ) : (
               <div className="mt-1 flex flex-col gap-2 sm:flex-row">
                 <Button ref={addButtonRef} icon={<IconPlus size={18} />} onClick={addStep}>
-                  Добавить шаг
+                  Добавить действие
                 </Button>
                 <Button variant="quiet" icon={<IconList size={18} />} onClick={() => setBulkOpen(true)}>
                   Вставить списком
@@ -554,7 +701,7 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
                         icon={<IconRestore size={16} />}
                         onClick={() => restoreStep(step)}
                         className="shrink-0 text-sm"
-                        aria-label={`Вернуть шаг «${step.text}»`}
+                        aria-label={`Вернуть действие «${step.text}»`}
                       >
                         Вернуть
                       </Button>
@@ -566,27 +713,45 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
           </section>
         </div>
 
-        <aside className="lg:sticky lg:top-6">
-          <PublishPanel
-            nextNumber={nextNumber}
-            baseNumber={base?.number ?? null}
-            diff={diff}
-            problems={problems}
-            showProblems={showProblems}
-            publishing={publishing || conflict !== null}
-            onPublish={requestPublish}
-            onFocusProblem={focusProblem}
-            onDiscard={() => setConfirmDiscard(true)}
+        {/* Одна прокрутка — у страницы. Колонка растянута на высоту редактора; сводка подсказок уходит
+            вверх вместе со страницей, а панель публикации закреплена и остаётся на виду. */}
+        <aside className="grid content-start gap-6 lg:self-stretch">
+          <ClarityPanel
+            clarity={clarity}
+            expanded={clarityOpen}
+            onExpandedChange={setClarityOpen}
+            onGoTo={goToHint}
+            headingRef={clarityHeadingRef}
           />
+          <div
+            ref={fitStickyTop}
+            className="[--sticky-top:1.5rem] lg:sticky lg:top-(--sticky-top)"
+            data-publish-sticky
+          >
+            <PublishPanel
+              nextNumber={nextNumber}
+              baseNumber={base?.number ?? null}
+              diff={diff}
+              problems={problems}
+              showProblems={showProblems}
+              publishing={publishing || conflict !== null}
+              onPublish={requestPublish}
+              onFocusProblem={focusProblem}
+              onDiscard={() => setConfirmDiscard(true)}
+            />
+          </div>
         </aside>
       </div>
 
-      {/* Панель действий на смартфоне */}
+      {/* Панель действий на смартфоне и планшете: на узком экране боковая колонка уходит под действия. */}
       <div
         ref={trackBottomBar}
-        className="no-print fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-paper px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-bar)] sm:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-paper px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-bar)] lg:hidden"
       >
-        <SaveIndicator compact state={saveState} onRetry={retrySave} />
+        {/* На планшете состояние сохранения уже показано в шапке страницы. */}
+        <div className="sm:hidden">
+          <SaveIndicator compact state={saveState} onRetry={retrySave} />
+        </div>
         <Button
           variant="primary"
           icon={<IconLock size={18} />}
@@ -614,8 +779,40 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
           «{draft.title.trim()}», {countSteps(draft.steps.length)}.
           {diff && ` По сравнению с версией ${base?.number}: ${describeDiff(diff).join(', ')}.`}
         </p>
+        <ul className="grid gap-2 rounded-[var(--radius-lg)] bg-sunken p-3 text-sm" aria-label="Перед публикацией">
+          <li className="flex gap-2">
+            <IconCheck size={18} className="mt-px shrink-0 text-success" />
+            <span>Все действия заполнены.</span>
+          </li>
+          <li className="flex gap-2">
+            <IconList size={18} className="mt-px shrink-0 text-ink-muted" />
+            <span>Перечитайте действия сверху вниз: порядок совпадает с тем, как их выполняют?</span>
+          </li>
+          <li className="flex gap-2" data-publish-clarity>
+            <IconSearch size={18} className="mt-px shrink-0 text-brand-strong" />
+            <span>
+              {!clarity.hasText
+                ? 'Подсказки по формулировкам: текста для проверки нет.'
+                : clarity.count > 0
+                  ? `Подсказки по формулировкам: ${hintCountLabel(clarity.count)} стоит перечитать. Публиковать можно и так.`
+                  : 'Подсказки по формулировкам: замечаний по известным правилам нет. Это не гарантирует понятность — её покажет испытание.'}
+              {clarity.count > 0 && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    onClick={showClarityHints}
+                    className="min-h-11 font-semibold text-brand-strong underline underline-offset-2"
+                  >
+                    Посмотреть подсказки
+                  </button>
+                </>
+              )}
+            </span>
+          </li>
+        </ul>
         <p>
-          После публикации текст и порядок шагов нельзя изменить. Испытания будут привязаны именно к этой версии.
+          После публикации текст и порядок действий нельзя изменить. Испытания будут привязаны именно к этой версии.
         </p>
       </ConfirmDialog>
 
@@ -637,16 +834,37 @@ export function EditorPage({ id, focusStepId }: { id: string; focusStepId?: stri
   )
 }
 
+/** Ошибки с понятным русским текстом: их сообщение можно показать как есть. */
+function isKnownPublishError(error: unknown): boolean {
+  return (
+    error instanceof SaveFailedError ||
+    error instanceof DraftNotSavedError ||
+    error instanceof DraftConflictError ||
+    error instanceof StaleDraftError ||
+    error instanceof MediaUnavailableError ||
+    error instanceof PublishValidationError
+  )
+}
+
 function publishErrorMessage(error: unknown): string {
   if (error instanceof SaveFailedError) {
-    return 'Публикация отменена: последние правки не сохранились в браузере. Они остались на экране — повторите сохранение и публикацию.'
+    return 'Версия не опубликована: последние правки не сохранились в браузере. Они остались на экране. Сохраните их и опубликуйте снова.'
   }
   if (error instanceof DraftNotSavedError) {
-    return 'Публикация отменена: текст черновика изменился. Проверьте его и опубликуйте снова.'
+    return 'Версия не опубликована: текст черновика изменился. Проверьте его и опубликуйте снова.'
   }
-  if (error instanceof DraftConflictError) return `Публикация отменена. ${error.message}`
-  if (error instanceof StaleDraftError) return error.message
-  return error instanceof Error ? error.message : 'Не удалось опубликовать версию.'
+  if (error instanceof DraftConflictError) return `Версия не опубликована. ${error.message}`
+  if (error instanceof MediaUnavailableError) return `Версия не опубликована. ${error.message}`
+  return error instanceof Error ? error.message : 'Версия не опубликована.'
+}
+
+/** Непредвиденный отказ браузера: сообщение опирается на проверку базы после ошибки, а не на догадку. */
+function unexpectedPublishMessage(state: PublishFailureState): string {
+  if (state.kind === 'draft-kept') {
+    return 'Не удалось опубликовать версию: браузер не дал записать данные. Версия не опубликована. Черновик сохранён. Попробуйте опубликовать ещё раз.'
+  }
+  if (state.kind === 'published') return `Версия ${state.number} опубликована, но страница не обновилась. Открываем версию.`
+  return 'Не удалось опубликовать версию: браузер не дал записать данные. Проверить, сохранён ли черновик, не удалось. Не закрывайте страницу: текст остался на экране. Попробуйте опубликовать ещё раз.'
 }
 
 function Kbd({ children }: { children: string }) {
@@ -671,13 +889,13 @@ function IssueContext({ instructionId, stepId, inDraft }: { instructionId: strin
   )
   if (inDraft < 0) {
     return (
-      <Callout tone="warning" className="mb-6" title="Шага из замечания нет в черновике">
-        <p>Его удалили в черновике. Если удаление случайное, верните шаг из списка удалённых ниже. {back}</p>
+      <Callout tone="warning" className="mb-6" title="Действия из замечания нет в черновике">
+        <p>Его удалили в черновике. Если удаление случайное, верните действие из списка удалённых ниже. {back}</p>
       </Callout>
     )
   }
   return (
-    <Callout className="mb-6" title={`Правка по замечанию: шаг ${inDraft + 1}`} id="issue-context">
+    <Callout className="mb-6" title={`Правка по замечанию: действие ${inDraft + 1}`} id="issue-context">
       {issue?.task && <p className="text-ink">Задача: {issue.task}</p>}
       <p>
         Опубликованные версии не меняются: правка войдёт в следующую версию. Состояние задачи меняется только вручную на

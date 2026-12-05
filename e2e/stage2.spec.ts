@@ -16,7 +16,7 @@ type StoredSession = {
 type StoredVersion = { id: string; steps: Array<{ stepId: string }> }
 
 const stepHeading = (page: Page, n: number, total = 5) =>
-  page.getByRole('heading', { level: 1, name: `Шаг ${n} из ${total}` })
+  page.getByRole('heading', { level: 1, name: `Действие ${n} из ${total}` })
 const outcome = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
 /** Нажатие на вариант, как пальцем: по подписи, сам переключатель визуально скрыт. */
 const choose = (page: Page, name: string) => page.locator('label', { has: outcome(page, name) }).click()
@@ -127,7 +127,7 @@ test('исправление ответа на экране проверки з�
   for (let i = 2; i <= 5; i++) await next(page).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Проверка перед завершением' })).toBeVisible()
 
-  await page.getByRole('button', { name: /Шаг 2\./ }).click()
+  await page.getByRole('button', { name: /Действие 2\./ }).click()
   await expect(stepHeading(page, 2)).toBeVisible()
   await expect(outcome(page, 'С помощью')).toBeChecked()
   await choose(page, 'Самостоятельно')
@@ -149,12 +149,12 @@ test('завершение: подтверждение пропусков, от�
   for (let i = 2; i <= 5; i++) await next(page).click()
 
   await page.getByRole('button', { name: 'Завершить испытание' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Завершить с неотмеченными шагами?' })
-  await expect(dialog).toContainText('Без отметки: 3 шага')
+  const dialog = page.getByRole('dialog', { name: 'Завершить, не отметив все действия?' })
+  await expect(dialog).toContainText('Без отметки: 3 действия')
   await dialog.getByRole('button', { name: 'Завершить испытание' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Итоги испытания: Фруктовый десерт' })).toBeVisible()
-  await expect(page.getByText(/Затруднения на 1 из 5 шагов/)).toBeVisible()
+  await expect(page.getByText(/Затруднения в 1 из 5 действий/)).toBeVisible()
   await expect(page.getByText('Что затруднило:')).toBeVisible()
   // Отчёт только для чтения: выбора результата здесь нет.
   await expect(page.getByRole('radio')).toHaveCount(0)
@@ -279,7 +279,7 @@ for (const width of [320, 375, 768, 1440]) {
     for (let i = 1; i <= 5; i++) await next(page).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Проверка перед завершением' })).toBeVisible()
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
-    for (const button of [page.getByRole('button', { name: 'К шагам' }), page.getByRole('button', { name: 'Завершить испытание' })]) {
+    for (const button of [page.getByRole('button', { name: 'К действиям' }), page.getByRole('button', { name: 'Завершить испытание' })]) {
       const box = await button.boundingBox()
       expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width)

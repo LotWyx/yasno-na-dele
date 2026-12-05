@@ -196,7 +196,7 @@ describe('проверка файла', () => {
   it('отклоняет подмену текста версии', async () => {
     const bundle = await validBundle()
     const v = bundle.versions[0]!
-    rejects({ ...bundle, versions: [{ ...v, steps: v.steps.map((s, i) => (i === 0 ? { ...s, text: 'Подмена' } : s)) }] }, /контрольная сумма/)
+    rejects({ ...bundle, versions: [{ ...v, steps: v.steps.map((s, i) => (i === 0 ? { ...s, text: 'Подмена' } : s)) }] }, /изменён после сохранения/)
   })
 
   it('отклоняет нарушение связей', async () => {
@@ -210,7 +210,7 @@ describe('проверка файла', () => {
     rejects({ ...bundle, sessions: [session, session] }, /повторяются испытания/)
     rejects({ ...bundle, sessions: [{ ...session, status: 'in_progress', finishedAt: null }] }, /незавершённое/)
     rejects({ ...bundle, kind: 'instruction' }, /не должен содержать/)
-    rejects({ ...bundle, versions: [{ ...bundle.versions[0]!, number: 2 }] }, /не по порядку|контрольная сумма/)
+    rejects({ ...bundle, versions: [{ ...bundle.versions[0]!, number: 2 }] }, /не по порядку|изменён после сохранения/)
     rejects(
       {
         ...bundle,

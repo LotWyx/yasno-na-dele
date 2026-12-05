@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900">
+  <!-- Вымышленная иллюстрация для демонстрационного примера «Фруктовый десерт»: нарисована для проекта, не фото. -->
+  <defs>
+    <radialGradient id="slice" cx="50%" cy="48%" r="55%">
+      <stop offset="0" stop-color="#fffbe6"/>
+      <stop offset=".62" stop-color="#fbefc0"/>
+      <stop offset="1" stop-color="#efd88a"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#f3df98"/>
+      <stop offset="1" stop-color="#dcc06a"/>
+    </linearGradient>
+    <linearGradient id="board" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#e9c99a"/>
+      <stop offset="1" stop-color="#d9b07a"/>
+    </linearGradient>
+    <g id="round">
+      <ellipse cx="0" cy="14" rx="74" ry="66" fill="url(#edge)"/>
+      <ellipse cx="0" cy="0" rx="74" ry="66" fill="url(#slice)" stroke="#e2c777" stroke-width="3"/>
+      <ellipse cx="0" cy="0" rx="30" ry="26" fill="none" stroke="#e6cf86" stroke-width="3" opacity=".8"/>
+      <g fill="#8a6a2c" opacity=".75">
+        <circle cx="0" cy="-12" r="3.4"/><circle cx="11" cy="-4" r="3.4"/><circle cx="8" cy="10" r="3.4"/>
+        <circle cx="-8" cy="10" r="3.4"/><circle cx="-11" cy="-4" r="3.4"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="1200" height="900" fill="#f5f7f6"/>
+  <!-- стол -->
+  <rect y="640" width="1200" height="260" fill="#e7ece8"/>
+  <!-- доска -->
+  <rect x="90" y="150" width="1020" height="620" rx="54" fill="#c99863"/>
+  <rect x="90" y="132" width="1020" height="620" rx="54" fill="url(#board)"/>
+  <g stroke="#cfa56f" stroke-width="4" fill="none" opacity=".55" stroke-linecap="round">
+    <path d="M150 260 C 400 230, 700 290, 1050 250"/>
+    <path d="M150 420 C 420 390, 760 450, 1050 410"/>
+    <path d="M150 590 C 380 560, 720 620, 1050 580"/>
+  </g>
+  <circle cx="1040" cy="200" r="22" fill="#b8874f"/>
+  <circle cx="1040" cy="200" r="13" fill="#f5f7f6"/>
+
+  <!-- кружочки банана, вид сверху -->
+  <use href="#round" x="250" y="300"/>
+  <use href="#round" x="420" y="290"/>
+  <use href="#round" x="590" y="306"/>
+  <use href="#round" x="335" y="460"/>
+  <use href="#round" x="505" y="470"/>
+
+  <!-- вид сбоку: три кружочка стопкой и мерка ≈ 1 см -->
+  <g transform="translate(790 300)">
+    <rect x="0" y="0" width="190" height="300" rx="26" fill="#fff" opacity=".9"/>
+    <g transform="translate(95 214)">
+      <rect x="-70" y="-38" width="140" height="38" rx="12" fill="#f6e7ab" stroke="#d9bc62" stroke-width="3"/>
+      <rect x="-70" y="-84" width="140" height="38" rx="12" fill="#f9edbd" stroke="#d9bc62" stroke-width="3"/>
+      <rect x="-70" y="-130" width="140" height="38" rx="12" fill="#fbf2cc" stroke="#d9bc62" stroke-width="3"/>
+    </g>
+    <!-- мерка толщины одного кружочка -->
+    <g stroke="#1c6d00" stroke-width="5" stroke-linecap="round">
+      <path d="M28 176 H 52"/>
+      <path d="M28 214 H 52"/>
+      <path d="M40 176 V 214"/>
+    </g>
+    <text x="95" y="262" text-anchor="middle" font-family="Golos Text, Arial, sans-serif" font-size="34" font-weight="600" fill="#1c6d00">≈ 1 см</text>
+  </g>
+
+  <!-- столовый нож -->
+  <g transform="translate(180 640) rotate(-8)">
+    <rect x="0" y="-16" width="250" height="32" rx="16" fill="#5f6f66"/>
+    <path d="M250 -14 H 590 C 640 -14, 660 4, 660 10 L 250 16 Z" fill="#dfe5e2" stroke="#b9c4be" stroke-width="3"/>
+    <path d="M262 4 H 600" stroke="#c8d1cc" stroke-width="3"/>
+    <circle cx="40" cy="0" r="5" fill="#dfe5e2"/><circle cx="210" cy="0" r="5" fill="#dfe5e2"/>
+  </g>
+</svg>

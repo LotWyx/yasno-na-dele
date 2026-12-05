@@ -48,7 +48,7 @@ export function InstructionFrame({
               <h1
                 id="page-title"
                 tabIndex={-1}
-                className="text-2xl font-semibold tracking-[-0.03em] wrap-anywhere outline-none sm:text-3xl"
+                className="display-title wrap-anywhere outline-none"
               >
                 {title}
               </h1>
@@ -78,7 +78,7 @@ export function InstructionFrame({
       {!overview && (title || lead || actions) && (
         <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div className="grid min-w-0 gap-2 sm:flex-[1_1_22rem]">
-            <h1 id="page-title" tabIndex={-1} className="text-2xl font-semibold tracking-[-0.025em] wrap-anywhere outline-none sm:text-[1.75rem]">
+            <h1 id="page-title" tabIndex={-1} className="display-title wrap-anywhere outline-none">
               {title}
             </h1>
             {lead && <p className="max-w-[62ch] text-ink-soft">{lead}</p>}
@@ -111,7 +111,7 @@ function SectionTabs({
   const tabs: Array<{ key: InstructionSection; href: string; label: string; count?: number; hint?: string }> = [
     { key: 'overview', href: paths.instruction(id), label: 'Текст и версии', count: counts.versions, hint: 'версий' },
     { key: 'trials', href: paths.trials(id), label: 'Испытания', count: counts.trials, hint: 'испытаний' },
-    { key: 'issues', href: paths.issues(id), label: 'Замечания', count: counts.issues, hint: 'шагов с затруднениями' },
+    { key: 'issues', href: paths.issues(id), label: 'Замечания', count: counts.issues, hint: 'действий с затруднениями' },
     { key: 'compare', href: paths.compare(id), label: 'Сравнение' },
   ]
   return (
@@ -125,7 +125,7 @@ function SectionTabs({
                 <span
                   className={cx(
                     'rounded-[var(--radius-xs)] px-1.5 text-xs font-semibold tabular-nums',
-                    // Есть открытые задачи редактору — счётчик кобальтом: здесь ждёт действие; число задач — в тексте для дикторов.
+                    // Есть открытые задачи редактору — счётчик зелёным: здесь ждёт действие; число задач — в тексте для дикторов.
                     tab.key === 'issues' && counts.openTasks > 0 ? 'bg-brand text-white' : 'bg-sunken text-ink-soft',
                   )}
                 >

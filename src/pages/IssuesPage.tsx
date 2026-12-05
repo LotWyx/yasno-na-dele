@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setLeaveGuard } from '../app/leaveGuard'
 import { paths } from '../app/router'
 import { Page } from '../components/layout/Page'
@@ -6,7 +6,7 @@ import { Badge } from '../components/ui/Badge'
 import { Button, ButtonLink } from '../components/ui/Button'
 import { Callout } from '../components/ui/Callout'
 import { cx } from '../components/ui/cx'
-import { IconCheck, IconFlag, IconInfo, IconNote, IconPencil, IconPlay } from '../components/ui/icons'
+import { IconCheck, IconFlag, IconInfo, IconNote, IconPencil, IconPlay, IconPrinter } from '../components/ui/icons'
 import { db } from '../db/database'
 import { createIssue, IssueConflictError, IssueReferenceError, updateIssue } from '../db/issues'
 import {
@@ -29,6 +29,7 @@ import { formatDateTime, plural } from '../features/instructions/format'
 import { OutcomeTag } from '../features/trials/outcomes'
 import { mutate, useLibrary } from '../stores/libraryStore'
 import { toast } from '../stores/toastStore'
+import { StepImage } from '../features/media/StepImage'
 import { NotFoundPage } from './NotFoundPage'
 
 const countTrials = (n: number) => `${n} ${plural(n, ['испытание', 'испытания', 'испытаний'])}`
@@ -93,8 +94,14 @@ export function IssuesPage({ id }: { id: string }) {
   const dirtyRef = useRef(false)
   const discardRef = useRef(() => {})
   const conflictRef = useRef(false)
+  // Текст формы, который уже лежит в базе, не считается несохранённым: снимок библиотеки после
+  // записи обновляется раньше, чем закрывается форма, и мгновенное обновление страницы в этот момент
+  // не должно предупреждать о потере уже сохранённого текста.
+  const storedTask = editor ? (data?.cards.find((c) => c.key === editor.key)?.issue?.task ?? null) : null
   const dirty =
-    editor !== null && (editor.conflict !== null || editor.text.trim() !== (editor.base?.task ?? '').trim())
+    editor !== null &&
+    (editor.conflict !== null ||
+      (editor.text.trim() !== (editor.base?.task ?? '').trim() && editor.text.trim() !== (storedTask ?? '').trim()))
   const run = async (key: string, action: () => Promise<unknown>, success?: string): Promise<boolean> => {
     setBusyKey(key)
     setFailure(null)
@@ -116,7 +123,19 @@ export function IssuesPage({ id }: { id: string }) {
    * Исключение — другая вкладка меняла только состояние или источники, а текст тот же: тогда
    * правка текста ничего чужого не затирает и записывается поверх новой ревизии.
    */
-  const saveTask = async (current: TaskEditor, card: ProblemCard): Promise<boolean> => {
+  // Идущее сохранение. Уход со страницы в этот момент дожидается его, а не запускает второе:
+  // повторная запись от старой ревизии приняла бы только что сохранённый текст за чужое изменение.
+  const savingRef = useRef<Promise<boolean> | null>(null)
+  const saveTask = (current: TaskEditor, card: ProblemCard): Promise<boolean> => {
+    if (savingRef.current) return savingRef.current
+    const saving = saveTaskNow(current, card).finally(() => {
+      savingRef.current = null
+    })
+    savingRef.current = saving
+    return saving
+  }
+
+  const saveTaskNow = async (current: TaskEditor, card: ProblemCard): Promise<boolean> => {
     setBusyKey(card.key)
     setFailure(null)
     const write = (base: TaskEditor['base']) =>
@@ -144,7 +163,7 @@ export function IssuesPage({ id }: { id: string }) {
         await write(baseOf(stored))
       }
       setEditor(null)
-      toast.success(current.base ? 'Текст задачи сохранён.' : `Задача по шагу ${card.stepIndex + 1} создана.`)
+      toast.success(current.base ? 'Текст задачи сохранён.' : `Задача по действию ${card.stepIndex + 1} создана.`)
       return true
     } catch (error) {
       if (error instanceof IssueConflictError) {
@@ -183,11 +202,15 @@ export function IssuesPage({ id }: { id: string }) {
     setEditor({ ...current, base: baseOf(stored), text: stored?.task ?? '', conflict: null })
   }
 
-  useEffect(() => {
+  // useLayoutEffect, а не useEffect: ссылки для охранника ухода обновляются в том же коммите, что и
+  // экран. После сохранения форма закрывается вне обработчика нажатия, и пассивный эффект ждал бы
+  // отрисовки; переход в это окно видел бы ещё открытую форму и сохранял бы её второй раз.
+  useLayoutEffect(() => {
     dirtyRef.current = dirty
     conflictRef.current = editor?.conflict != null
     discardRef.current = () => setEditor(null)
     saveRef.current = async () => {
+      if (savingRef.current) return savingRef.current
       if (!editor) return true
       // Пока конфликт не разрешён, уход не сохраняет молча ни одну из версий текста.
       if (editor.conflict) return false
@@ -213,7 +236,10 @@ export function IssuesPage({ id }: { id: string }) {
   // Обновление или закрытие вкладки с несохранённым текстом (в том числе при конфликте) —
   // стандартное предупреждение браузера. Текст при этом не записывается: при конфликте
   // запись затёрла бы чужие изменения. Обработчик есть, только пока форма отличается от сохранённого.
-  useEffect(() => {
+  // useLayoutEffect: обработчик снимается в том же коммите, где форма закрылась после сохранения.
+  // С useEffect он снимался бы уже после отрисовки, и мгновенное обновление страницы успевало бы
+  // показать лишнее предупреждение при уже сохранённом тексте.
+  useLayoutEffect(() => {
     if (!dirty) return
     const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', onBeforeUnload)
@@ -241,8 +267,13 @@ export function IssuesPage({ id }: { id: string }) {
         id={id}
         section="issues"
         context={context}
-        title="Замечания по шагам"
-        lead="Шаги, где в завершённых испытаниях понадобилась подсказка или помощь. Решите, что уточнить, и внесите правку в следующую версию."
+        title="Замечания по действиям"
+        lead="Действия, в которых во время завершённых испытаний понадобилась подсказка или помощь. Решите, что уточнить, и внесите исправление в следующую версию."
+        actions={
+          <ButtonLink href={paths.report(id)} icon={<IconPrinter size={18} />}>
+            Отчёт для печати
+          </ButtonLink>
+        }
       />
 
       <div className="grid gap-6">
@@ -269,7 +300,7 @@ export function IssuesPage({ id }: { id: string }) {
             <p className="text-ink-soft" role="status">
               {totalDifficult === 0
                 ? `В ${countTrialsGenitive(finished.length)} затруднений не отмечено. Это не значит, что инструкция понятна всем: испытаний может быть мало.`
-                : `Шагов с затруднениями: ${totalDifficult}. Учтены только завершённые испытания (${finished.length}).`}
+                : `Действий с затруднениями: ${totalDifficult}. Учтены только завершённые испытания (${finished.length}).`}
             </p>
             {byVersion.map((group) => (
               <section key={group.version.id} aria-labelledby={`issues-v${group.version.number}`} className="grid gap-3">
@@ -340,13 +371,13 @@ function IssuesGlossary() {
   return (
     <details className="group rounded-[var(--radius-lg)] border border-line bg-paper px-4 [&[open]]:pb-4">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-ink-soft hover:text-ink">
-        <IconInfo size={16} className="shrink-0 text-brand" />
+        <IconInfo size={16} className="shrink-0 text-brand-strong" />
         Как читать замечания
       </summary>
       <dl className="grid gap-x-6 gap-y-3 pt-1 text-sm text-ink-soft sm:grid-cols-2">
         <div>
           <dt className="font-semibold text-ink">Наблюдение</dt>
-          <dd>Отметка наставника на шаге в одном испытании: что он увидел, причины и заметка.</dd>
+          <dd>Отметка наставника по одному действию в одном испытании: что он увидел, причины и заметка.</dd>
         </div>
         <div>
           <dt className="font-semibold text-ink">Затруднение</dt>
@@ -354,7 +385,7 @@ function IssuesGlossary() {
         </div>
         <div>
           <dt className="font-semibold text-ink">Задача редактору</dt>
-          <dd>Ваша запись, что уточнить в шаге. Хранит ссылки на наблюдения, из которых возникла.</dd>
+          <dd>Ваша запись о том, что уточнить в действии. Хранит ссылки на наблюдения, из которых возникла.</dd>
         </div>
         <div>
           <dt className="font-semibold text-ink">Исправление</dt>
@@ -370,8 +401,8 @@ function EmptyIssues({ id }: { id: string }) {
     <div className="surface grid justify-items-start gap-3 p-5 sm:p-7">
       <h2 className="text-lg font-semibold">Замечаний пока нет</h2>
       <p className="max-w-[60ch] text-ink-soft">
-        Они появятся после завершённых испытаний: здесь соберутся шаги, где понадобилась подсказка, помощь или
-        шаг не получилось выполнить.
+        Они появятся после завершённых испытаний. Здесь соберутся действия, для которых понадобилась подсказка или
+        помощь, и действия, которые во время испытания не удалось выполнить.
       </p>
       <ButtonLink href={paths.trials(id)} variant="primary" icon={<IconPlay size={18} />}>
         К испытаниям
@@ -383,15 +414,15 @@ function EmptyIssues({ id }: { id: string }) {
 function fateText(fate: StepFate): string | null {
   switch (fate.kind) {
     case 'current':
-      if (fate.draft === 'changed') return 'В черновике формулировка уже изменена — после публикации испытайте новую версию.'
-      if (fate.draft === 'removed') return 'В черновике этот шаг удалён.'
+      if (fate.draft === 'changed') return 'В черновике формулировка уже изменена. После публикации проведите испытание новой версии.'
+      if (fate.draft === 'removed') return 'В черновике это действие удалено.'
       return null
     case 'reworded':
       return `В версии ${fate.versionNumber} формулировка другая. Повторное испытание покажет, помогла ли правка.`
     case 'same':
-      return `В версии ${fate.versionNumber} шаг не менялся.`
+      return `В версии ${fate.versionNumber} это действие не менялось.`
     case 'removed':
-      return `В версии ${fate.versionNumber} этого шага нет.`
+      return `В версии ${fate.versionNumber} этого действия нет.`
   }
 }
 
@@ -429,6 +460,7 @@ function ProblemCardView({
   onAddObservations: (ids: string[]) => void
 }) {
   const headingId = `card-${card.key}`
+  const stepImage = card.version.steps.find((st) => st.stepId === card.stepId)?.image
   const notes = card.observations.filter((o) => o.note.trim() !== '')
   const fresh = card.issue ? newObservationIds(card) : []
   const note = fateText(fate)
@@ -458,17 +490,19 @@ function ProblemCardView({
         <div className="grid min-w-0 gap-2">
           <h3 id={headingId} className="text-lg leading-snug font-normal wrap-anywhere sm:text-xl sm:leading-snug">
             <span className="sr-only">
-              Шаг {card.stepIndex + 1} версии {card.version.number}:{' '}
+              Действие {card.stepIndex + 1} версии {card.version.number}:{' '}
             </span>
             {card.stepText}
           </h3>
+          {/* Миниатюра изображения шага той версии, по которой шли испытания: затруднение могло быть в картинке. */}
+          {stepImage && <StepImage image={stepImage} stepNumber={card.stepIndex + 1} size="thumb" />}
           <p className="font-semibold text-ink">
             {card.observations.length > 0
-              ? `Затруднение в ${card.sessionsWithDifficulty} из ${countTrialsGenitive(card.sessionsMarked)}, где шаг отмечен`
+              ? `Затруднение в ${card.sessionsWithDifficulty} из ${countTrialsGenitive(card.sessionsMarked)}, где действие отмечено`
               : 'Наблюдений с затруднением больше нет: испытания удалены'}
           </p>
           {outcomes.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Результаты на этом шаге">
+            <ul className="flex flex-wrap gap-1.5" aria-label="Результаты по этому действию">
               {outcomes.map((o) => (
                 <li key={o.id} className="flex items-center gap-1">
                   <OutcomeTag outcome={o.id} />
@@ -528,7 +562,7 @@ function ProblemCardView({
       </div>
 
       <section
-        aria-label={`Задача редактору по шагу ${card.stepIndex + 1}`}
+        aria-label={`Задача редактору по действию ${card.stepIndex + 1}`}
         data-task
         data-tour="issue-task"
         className="grid content-start gap-4 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8"
@@ -579,7 +613,7 @@ function ProblemCardView({
           </div>
         ) : (
           <p className="text-sm text-ink-muted">
-            Запишите, что уточнить в шаге, — задача сохранит ссылки на эти наблюдения.
+            Запишите, что уточнить в действии. Задача сохранит ссылки на эти наблюдения.
           </p>
         )}
 
@@ -604,7 +638,7 @@ function ProblemCardView({
                 tabIndex={locked ? -1 : undefined}
               >
                 Внести правку
-                <span className="sr-only"> в шаг {card.stepIndex + 1}</span>
+                <span className="sr-only"> в действие {card.stepIndex + 1}</span>
               </ButtonLink>
             )}
             <Button onClick={onOpen} disabled={busy || locked}>

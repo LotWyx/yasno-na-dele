@@ -11,8 +11,12 @@ import {
   ImportConflictError,
   planHasChanges,
   planImport,
+  planTouchesInstruction,
   type ImportPlan,
 } from '../db/transfer'
+import { nowIso } from '../domain/ids'
+import { decodeTransferMedia, MediaFileError, type MediaAsset } from '../domain/media'
+import { browserImageDecoder } from '../features/media/decodeImage'
 import { parseBundle, TOO_BIG_MESSAGE, TransferFileError, TRANSFER_MAX_BYTES, TRANSFER_MAX_LABEL, type TransferBundle } from '../domain/transfer'
 import { DemoBadge } from '../features/instructions/badges'
 import { mutate } from '../stores/libraryStore'
@@ -22,8 +26,8 @@ type State =
   | { status: 'idle' }
   | { status: 'reading' }
   | { status: 'error'; fileName: string; message: string; details?: string[] }
-  | { status: 'preview'; fileName: string; bundle: TransferBundle; plan: ImportPlan }
-  | { status: 'saving'; fileName: string; bundle: TransferBundle; plan: ImportPlan }
+  | { status: 'preview'; fileName: string; bundle: TransferBundle; assets: MediaAsset[]; plan: ImportPlan }
+  | { status: 'saving'; fileName: string; bundle: TransferBundle; assets: MediaAsset[]; plan: ImportPlan }
 
 /**
  * Загрузка файла: сначала полная проверка и предпросмотр, запись — только по явному нажатию,
@@ -42,23 +46,38 @@ export function ImportPage() {
     setState({ status: 'reading' })
     try {
       const bundle = parseBundle(await file.text())
+      // Каждое изображение файла раскодируется и сверяется по SHA-256 до предпросмотра.
+      const assets = await decodeTransferMedia(bundle.media, nowIso(), browserImageDecoder)
       const plan = await planImport(db, bundle)
-      setState({ status: 'preview', fileName: file.name, bundle, plan })
+      setState({ status: 'preview', fileName: file.name, bundle, assets, plan })
     } catch (error) {
       setState({
         status: 'error',
         fileName: file.name,
-        message: error instanceof TransferFileError ? error.message : 'Не удалось прочитать файл или данные браузера.',
+        message:
+          error instanceof TransferFileError || error instanceof MediaFileError
+            ? error.message
+            : 'Не удалось прочитать файл или данные браузера.',
       })
     }
   }
 
   const save = async () => {
     if (state.status !== 'preview') return
-    const { bundle, plan, fileName } = state
-    setState({ status: 'saving', bundle, plan, fileName })
+    const { bundle, plan, fileName, assets } = state
+    setState({ status: 'saving', bundle, assets, plan, fileName })
     try {
-      await mutate(() => commitImport(db, bundle, plan))
+      const result = await mutate(() => commitImport(db, bundle, plan, assets))
+      if (!planTouchesInstruction(result)) {
+        // Часть набора только с изображениями: инструкция появится с частью, где её версии будут полными.
+        toast.success(
+          bundle.part
+            ? `Изображения из части ${bundle.part.index} из ${bundle.part.count} сохранены. Загрузите остальные части.`
+            : 'Изображения из файла сохранены.',
+        )
+        chooseAnother()
+        return
+      }
       toast.success('Данные из файла загружены.')
       navigate(paths.instruction(plan.instructionId))
     } catch (error) {
@@ -66,7 +85,7 @@ export function ImportPage() {
         // Показываем свежую сверку вместо устаревшей.
         const fresh = await planImport(db, bundle).catch(() => null)
         if (fresh) {
-          setState({ status: 'preview', fileName, bundle, plan: fresh })
+          setState({ status: 'preview', fileName, bundle, assets, plan: fresh })
           toast.error(error.message)
           return
         }
@@ -154,6 +173,13 @@ export function ImportPage() {
             actions={<Button onClick={chooseAnother}>Выбрать другой файл</Button>}
           >
             <p>{state.message}</p>
+            {state.message.includes('«Данные и резервные копии»') && (
+              <p>
+                <a href={paths.data()} className="font-semibold underline underline-offset-2">
+                  Перейти к резервным копиям
+                </a>
+              </p>
+            )}
             {state.details && (
               <ul className="list-disc pl-5">
                 {state.details.map((d) => (
@@ -191,6 +217,7 @@ function Preview({
     ['Опубликованные версии', plan.add.versions.length, plan.same.versions],
     ['Завершённые испытания', plan.add.sessions.length, plan.same.sessions],
     ['Задачи редактору', plan.add.issues.length, plan.same.issues],
+    ...(bundle.media.length > 0 ? [['Изображения', plan.add.media.length, plan.same.media] as [string, number, number]] : []),
   ]
   return (
     <section aria-labelledby="preview-heading" className="surface grid gap-5 p-4 sm:p-6">
@@ -261,6 +288,18 @@ function Preview({
         </Callout>
       )}
 
+      {plan.repair.media.length > 0 && (
+        <Callout tone="warning" title="Изображения на этом устройстве повреждены" data-media-repair>
+          <p>
+            {plan.repair.media.length === 1
+              ? 'Одно изображение на этом устройстве повреждено.'
+              : `Повреждённых изображений на этом устройстве: ${plan.repair.media.length}.`}{' '}
+            В файле есть их исправная копия. После загрузки изображения восстановятся. Тексты и опубликованные версии не
+            изменятся.
+          </p>
+        </Callout>
+      )}
+
       {plan.notices.map((notice) => (
         <Callout key={notice}>
           <p>{notice}</p>
@@ -270,7 +309,7 @@ function Preview({
       {plan.staleDraft && (
         <details className="grid gap-2 rounded-[var(--radius-lg)] border border-line bg-sunken px-4 py-3">
           <summary className="min-h-11 cursor-pointer content-center font-semibold">
-            Текст черновика из файла (шагов: {plan.staleDraft.draft.steps.length})
+            Текст черновика из файла (действий: {plan.staleDraft.draft.steps.length})
           </summary>
           <p className="font-semibold wrap-anywhere">{plan.staleDraft.draft.title || 'Без названия'}</p>
           {plan.staleDraft.draft.description && <p className="text-sm wrap-anywhere">{plan.staleDraft.draft.description}</p>}
@@ -307,7 +346,7 @@ function Preview({
             {saving ? 'Загружаем…' : 'Загрузить'}
           </Button>
         )}
-        {!blocked && !changes && (
+        {!blocked && !changes && planTouchesInstruction(plan) && (
           <ButtonLink href={paths.instruction(plan.instructionId)} variant="primary" size="lg">
             Открыть инструкцию
           </ButtonLink>

@@ -63,7 +63,8 @@ test('A → B инструкция, испытание на B, B → A резу�
   await runTrial(a.page, 1, ['Самостоятельно', 'Самостоятельно', 'Самостоятельно'])
   const instructionFile = await exportFile(a.page, id, 'Инструкция для наставника')
   const instructionJson = JSON.parse(await readFile(instructionFile, 'utf8'))
-  expect(instructionJson).toMatchObject({ format: 'yasno-na-dele', formatVersion: 1, kind: 'instruction', sessions: [], issues: [] })
+  // Формат 2 (V5): добавлен список изображений; у инструкции без изображений он пуст. Чтение формата 1 проверяется в transfer-media.test.ts.
+  expect(instructionJson).toMatchObject({ format: 'yasno-na-dele', formatVersion: 2, kind: 'instruction', sessions: [], issues: [], media: [] })
 
   // Устройство B: чистая база.
   await b.page.goto('/')
@@ -126,7 +127,7 @@ test('конфликт и испорченный файл не меняют да
   json.versions[0].steps[0].text = 'Подменённый шаг.'
   await a.page.goto('/#/import')
   await a.page.getByLabel('Файл JSON').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) })
-  await expect(a.page.getByRole('alert')).toContainText('контрольная сумма')
+  await expect(a.page.getByRole('alert')).toContainText('изменён после сохранения файла')
 
   // Не JSON.
   await a.page.getByRole('button', { name: 'Выбрать другой файл' }).click()
@@ -141,7 +142,7 @@ test('конфликт и испорченный файл не меняют да
   await expect(b.page.getByRole('heading', { level: 1, name: 'Чай' })).toBeVisible()
   for (const page of [a.page, b.page]) {
     await page.goto(`/#/instructions/${id}/edit`)
-    await page.getByRole('textbox', { name: /^Шаг 1 из/ }).fill(page === a.page ? 'Кружка A.' : 'Кружка B.')
+    await page.getByRole('textbox', { name: /^Действие 1 из/ }).fill(page === a.page ? 'Кружка A.' : 'Кружка B.')
     await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
     await page.getByRole('button', { name: /^Опубликовать/ }).filter({ visible: true }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Опубликовать версию 2' }).click()

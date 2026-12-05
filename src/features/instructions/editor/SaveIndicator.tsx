@@ -37,7 +37,7 @@ export function SaveIndicator({
     >
       {state.status === 'saved' && (
         <>
-          <IconCheck size={16} className="shrink-0 text-brand" />
+          <IconCheck size={16} className="shrink-0 text-brand-strong" />
           <span>Сохранено{state.at ? ` в ${formatTime(state.at)}` : ''}</span>
         </>
       )}

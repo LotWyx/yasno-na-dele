@@ -12,7 +12,7 @@ export const pausedNotice = (page: Page) => page.getByRole('region', { name: 'З
 
 export async function expectStage(page: Page, n: number) {
   await expect(tourDialog(page)).toHaveAttribute('data-tour-step', String(n), { timeout: 10_000 })
-  await expect(tourCard(page).getByText(`Шаг ${n} из ${TOUR_TOTAL}`)).toBeVisible({ timeout: 10_000 })
+  await expect(tourCard(page).getByText(`Этап ${n} из ${TOUR_TOTAL}`)).toBeVisible({ timeout: 10_000 })
 }
 
 export async function startTour(page: Page) {

@@ -1,4 +1,3 @@
-import Dexie from 'dexie'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from '../../db/database'
 import { NotFoundError } from '../../db/repository'
@@ -16,6 +15,7 @@ import type { InstructionVersion } from '../../domain/types'
 import { useLibrary } from '../../stores/libraryStore'
 import { toast } from '../../stores/toastStore'
 import { guardLeave, LocalChanges, type SaveState } from '../persistence/localChanges'
+import { useStorageWatch } from '../persistence/useStorageWatch'
 
 /** Испытание изменили в другой вкладке или его запись повреждена — молча сохранить отметки нельзя. */
 export type TrialConflict =
@@ -46,7 +46,6 @@ export type TrialLoadError =
   | { kind: 'corrupt'; problems: TrialRecordProblem[] }
 
 const NOTE_DELAY_MS = 600
-const WATCH_DELAY_MS = 120
 const SAVE_FAILED = 'Не удалось сохранить отметку в браузере. Она осталась на экране — нажмите «Повторить».'
 const ignore = () => {}
 
@@ -225,18 +224,8 @@ export function useTrialSession(sessionId: string) {
     [adopt, changes, enqueue, flush, sessionId, setConflict],
   )
 
-  useEffect(() => {
-    let scheduled: number | undefined
-    const onMutated = () => {
-      window.clearTimeout(scheduled)
-      scheduled = window.setTimeout(() => void check(), WATCH_DELAY_MS)
-    }
-    Dexie.on('storagemutated', onMutated)
-    return () => {
-      window.clearTimeout(scheduled)
-      Dexie.on.storagemutated.unsubscribe(onMutated)
-    }
-  }, [check])
+  // Страховочная сверка: повреждение записи в обход приложения замечается и без новых событий базы.
+  useStorageWatch(check, { backstop: true })
 
   // Внутренняя навигация: не даём уйти с неподтверждёнными отметками без решения наставника.
   // Если запись ещё идёт, переход ждёт её результата.

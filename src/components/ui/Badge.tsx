@@ -5,7 +5,7 @@ export type BadgeTone = 'neutral' | 'brand' | 'success' | 'marker' | 'danger' | 
 
 const tones: Record<BadgeTone, string> = {
   neutral: 'bg-sunken text-ink-soft',
-  // Кобальт — правка и действие редактора
+  // Зелень — правка и действие редактора
   brand: 'bg-brand-tint text-brand-strong',
   // Успех — «прошло без затруднений», «исправлено»
   success: 'bg-success-tint text-success',

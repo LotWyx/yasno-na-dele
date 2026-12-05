@@ -1,11 +1,14 @@
-import type { ClipboardEvent, KeyboardEvent } from 'react'
+import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react'
 import { AutoTextArea } from '../../../components/ui/Field'
 import { IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
 import { IconArrowDown, IconArrowUp, IconTrash } from '../../../components/ui/icons'
 import { parseStepLines } from '../../../domain/draft'
+import type { DraftStepImage, ImageChange } from '../../../domain/media'
+import { IMAGE_CHANGE_LABEL } from '../../../domain/media'
 import { LIMITS, type DraftStep } from '../../../domain/types'
 import { ChangeTag } from '../StepList'
+import { StepImageEditor } from './StepImageEditor'
 
 export type StepRowHandlers = {
   onChange: (stepId: string, text: string) => void
@@ -16,6 +19,9 @@ export type StepRowHandlers = {
   onRemoveEmpty: (stepId: string) => void
   onMove: (stepId: string, delta: -1 | 1, from: 'button' | 'keyboard') => void
   onRemove: (stepId: string) => void
+  /** Изображение шага: поставить, заменить или убрать (undefined). */
+  onImage: (stepId: string, image: DraftStepImage | undefined) => void
+  onImageAlt: (stepId: string, alt: string) => void
 }
 
 type StepEditorRowProps = {
@@ -27,8 +33,14 @@ type StepEditorRowProps = {
   isNew: boolean
   baseNumber: number | null
   error?: string
+  /** Ошибка описания изображения (при публикации). */
+  imageError?: string
+  /** Как изменилось изображение относительно базовой версии. */
+  imageChanged?: ImageChange
   handlers: StepRowHandlers
-  register: (stepId: string, part: 'text' | 'up' | 'down', node: HTMLElement | null) => void
+  register: (stepId: string, part: 'text' | 'up' | 'down' | 'alt', node: HTMLElement | null) => void
+  /** Подсказки по формулировкам этого действия — сразу под полем. */
+  hints?: ReactNode
 }
 
 export function StepEditorRow({
@@ -39,8 +51,11 @@ export function StepEditorRow({
   isNew,
   baseNumber,
   error,
+  imageError,
+  imageChanged,
   handlers,
   register,
+  hints,
 }: StepEditorRowProps) {
   const number = index + 1
   const errorId = `step-error-${step.stepId}`
@@ -74,7 +89,7 @@ export function StepEditorRow({
     )
   }
 
-  const changed = isNew || previousText !== undefined
+  const changed = isNew || previousText !== undefined || imageChanged !== undefined
   /* Кнопки порядка и удаления не шумят: при точном указателе (мышь) они проявляются при наведении
      или фокусе внутри строки; на сенсорных экранах видны всегда. */
   const quietActions = '[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
@@ -88,7 +103,7 @@ export function StepEditorRow({
       <div className="grid min-w-0 gap-1.5">
         <AutoTextArea
           value={step.text}
-          aria-label={`Шаг ${number} из ${total}`}
+          aria-label={`Действие ${number} из ${total}`}
           aria-describedby={error || tooLong ? errorId : undefined}
           invalid={Boolean(error) || tooLong}
           placeholder={index === 0 ? 'Например: Поставьте пустую миску на стол.' : 'Что нужно сделать дальше?'}
@@ -100,18 +115,29 @@ export function StepEditorRow({
         />
         {(error || tooLong) && (
           <p id={errorId} className="text-sm font-medium text-red-ink">
-            {error ?? `Шаг длиннее ${LIMITS.stepTextMax} символов (${length}). Разделите его на два шага.`}
+            {error ?? `Действие длиннее ${LIMITS.stepTextMax} символов (${length}). Разделите его на два действия.`}
           </p>
         )}
-        {isNew && baseNumber !== null && <ChangeTag>Новый шаг</ChangeTag>}
+        {hints}
+        {isNew && baseNumber !== null && <ChangeTag>Новое действие</ChangeTag>}
         {previousText !== undefined && (
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-muted">
-            <ChangeTag>Изменён</ChangeTag>
+            <ChangeTag>Изменено</ChangeTag>
             <span className="min-w-0 wrap-anywhere">
               <span className="font-semibold text-ink-soft">В версии {baseNumber}:</span> {previousText}
             </span>
           </p>
         )}
+        {imageChanged && <ChangeTag>{IMAGE_CHANGE_LABEL[imageChanged]}</ChangeTag>}
+        <StepImageEditor
+          stepId={step.stepId}
+          number={number}
+          image={step.image}
+          altError={imageError}
+          onImage={(image) => handlers.onImage(step.stepId, image)}
+          onAlt={(alt) => handlers.onImageAlt(step.stepId, alt)}
+          registerAlt={(node) => register(step.stepId, 'alt', node)}
+        />
       </div>
 
       <div
@@ -121,7 +147,7 @@ export function StepEditorRow({
         )}
       >
         <IconButton
-          label={`Переместить шаг ${number} выше`}
+          label={`Переместить действие ${number} выше`}
           disabled={index === 0}
           onClick={() => handlers.onMove(step.stepId, -1, 'button')}
           ref={(node: HTMLButtonElement | null) => register(step.stepId, 'up', node)}
@@ -129,14 +155,14 @@ export function StepEditorRow({
           <IconArrowUp size={18} />
         </IconButton>
         <IconButton
-          label={`Переместить шаг ${number} ниже`}
+          label={`Переместить действие ${number} ниже`}
           disabled={index === total - 1}
           onClick={() => handlers.onMove(step.stepId, 1, 'button')}
           ref={(node: HTMLButtonElement | null) => register(step.stepId, 'down', node)}
         >
           <IconArrowDown size={18} />
         </IconButton>
-        <IconButton label={`Удалить шаг ${number}`} tone="danger" onClick={() => handlers.onRemove(step.stepId)}>
+        <IconButton label={`Удалить действие ${number}`} tone="danger" onClick={() => handlers.onRemove(step.stepId)}>
           <IconTrash size={18} />
         </IconButton>
       </div>

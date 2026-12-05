@@ -20,7 +20,7 @@ export function TrialReview({
   disabled?: boolean
 }) {
   return (
-    <ol aria-label="Шаги и отметки" className="surface divide-y divide-line overflow-hidden">
+    <ol aria-label="Действия и отметки" className="surface divide-y divide-line overflow-hidden">
       {version.steps.map((step, index) => {
         const observation = observationFor(session, step.stepId)
         return (
@@ -37,7 +37,7 @@ export function TrialReview({
               </span>
               <span className="grid min-w-0 gap-1.5 pt-0.5">
                 <span data-step-text className="font-medium wrap-anywhere">
-                  <span className="sr-only">Шаг {index + 1}. </span>
+                  <span className="sr-only">Действие {index + 1}. </span>
                   {step.text}
                 </span>
                 <OutcomeTag outcome={observation?.outcome} />
@@ -46,7 +46,7 @@ export function TrialReview({
                 )}
                 {observation?.note && <span className="text-sm text-ink-muted italic wrap-anywhere">«{observation.note}»</span>}
               </span>
-              <span className="flex min-h-7 items-center gap-0.5 text-sm font-semibold text-brand">
+              <span className="flex min-h-7 items-center gap-0.5 text-sm font-semibold text-brand-strong">
                 <span className="max-sm:sr-only">Изменить</span>
                 <IconChevronRight size={18} className="shrink-0 transition-transform group-enabled:group-hover:translate-x-0.5" />
               </span>

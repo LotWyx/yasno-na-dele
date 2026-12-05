@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Browser, type Dialog, type Page } from '@playwright/test'
-import { checkConsole, createPublished, openTab, publishButton, runTrial, track } from './helpers'
+import { checkConsole, createPublished, openTab, publishButton, runTrial, track, expectTaskSaved } from './helpers'
 
 /** Вкладка раздела инструкции (этап 4: разделы — вкладками в контексте инструкции). */
 const sectionTab = (page: Page, name: string) =>
@@ -38,7 +38,7 @@ async function withIssue(page: Page) {
   await card(page).getByRole('button', { name: 'Создать задачу' }).click()
   await card(page).getByLabel(/Что исправить/).fill('Исходная задача')
   await card(page).getByRole('button', { name: 'Сохранить задачу' }).click()
-  await expect(card(page).getByText('Исходная задача')).toBeVisible()
+  await expectTaskSaved(card(page), 'Исходная задача')
   return id
 }
 
@@ -56,7 +56,7 @@ test.describe('S3-01: два редактора одной задачи', () => 
     await card(b).getByRole('button', { name: 'Изменить текст задачи' }).click()
     await card(b).getByLabel(/Что исправить/).fill('Правка второго редактора')
     await card(b).getByRole('button', { name: 'Сохранить текст' }).click()
-    await expect(card(b).getByText('Правка второго редактора')).toBeVisible()
+    await expectTaskSaved(card(b), 'Правка второго редактора')
 
     // A получает фоновое обновление снимка (150 мс после события Dexie) и только потом сохраняет.
     await page.waitForTimeout(800)
@@ -96,7 +96,7 @@ test.describe('S3-01: два редактора одной задачи', () => 
     await expect(card(b).getByRole('radio', { name: 'В работе' })).toBeChecked()
     await page.waitForTimeout(800)
     await card(page).getByRole('button', { name: 'Сохранить текст' }).click()
-    await expect(card(page).getByText('Текст A')).toBeVisible()
+    await expectTaskSaved(card(page), 'Текст A')
     await expect(card(page).getByRole('radio', { name: 'В работе' })).toBeChecked()
     const [issue] = await storedIssues(page)
     expect(issue).toMatchObject({ task: 'Текст A', status: 'in_progress', revision: 3 })
@@ -111,7 +111,7 @@ test.describe('S3-01: два редактора одной задачи', () => 
     await card(b).getByRole('button', { name: 'Изменить текст задачи' }).click()
     await card(b).getByLabel(/Что исправить/).fill('Версия B')
     await card(b).getByRole('button', { name: 'Сохранить текст' }).click()
-    await expect(card(b).getByText('Версия B')).toBeVisible()
+    await expectTaskSaved(card(b), 'Версия B')
     await page.waitForTimeout(800)
     await card(page).getByRole('button', { name: 'Сохранить текст' }).click()
     await card(page).getByRole('alert').getByRole('button', { name: 'Взять текст из другой вкладки' }).click()
@@ -119,7 +119,7 @@ test.describe('S3-01: два редактора одной задачи', () => 
     // Теперь сохранение идёт от новой ревизии и проходит без конфликта.
     await card(page).getByLabel(/Что исправить/).fill('Версия B, уточнённая')
     await card(page).getByRole('button', { name: 'Сохранить текст' }).click()
-    await expect(card(page).getByText('Версия B, уточнённая')).toBeVisible()
+    await expectTaskSaved(card(page), 'Версия B, уточнённая')
     const [issue] = await storedIssues(page)
     expect(issue).toMatchObject({ task: 'Версия B, уточнённая', revision: 3 })
   })
@@ -219,7 +219,7 @@ test.describe('S3R-01: обновление и закрытие вкладки �
     // Согласие уйти: страница обновлена, текст не записан автоматически.
     const second = await reloadExpectingWarning(page)
     await Promise.all([page.waitForEvent('load'), second.accept()])
-    await expect(card(page).getByText('Исходная задача')).toBeVisible()
+    await expectTaskSaved(card(page), 'Исходная задача')
     expect((await storedIssues(page))[0]).toMatchObject({ task: 'Исходная задача', revision: 1 })
   })
 
@@ -234,7 +234,7 @@ test.describe('S3R-01: обновление и закрытие вкладки �
     await card(b).getByRole('button', { name: 'Изменить текст задачи' }).click()
     await card(b).getByLabel(/Что исправить/).fill('Сохранённый текст B')
     await card(b).getByRole('button', { name: 'Сохранить текст' }).click()
-    await expect(card(b).getByText('Сохранённый текст B')).toBeVisible()
+    await expectTaskSaved(card(b), 'Сохранённый текст B')
 
     // Фоновое обновление библиотеки в A не трогает локальный текст.
     await page.waitForTimeout(800)
@@ -261,7 +261,7 @@ test.describe('S3R-01: обновление и закрытие вкладки �
     await card(page).getByRole('button', { name: 'Изменить текст задачи' }).click()
     await card(page).getByLabel(/Что исправить/).fill('Сохранённая правка')
     await card(page).getByRole('button', { name: 'Сохранить текст' }).click()
-    await expect(card(page).getByText('Сохранённая правка')).toBeVisible()
+    await expectTaskSaved(card(page), 'Сохранённая правка')
     await reloadWithoutWarning(page)
 
     // Отмена.
@@ -279,13 +279,47 @@ test.describe('S3R-01: обновление и закрытие вкладки �
     await card(b).getByRole('button', { name: 'Изменить текст задачи' }).click()
     await card(b).getByLabel(/Что исправить/).fill('Текст B')
     await card(b).getByRole('button', { name: 'Сохранить текст' }).click()
-    await expect(card(b).getByText('Текст B')).toBeVisible()
+    await expectTaskSaved(card(b), 'Текст B')
     await page.waitForTimeout(800)
     await card(page).getByRole('button', { name: 'Сохранить текст' }).click()
     await card(page).getByRole('alert').getByRole('button', { name: 'Взять текст из другой вкладки' }).click()
     await expect(card(page).getByLabel(/Что исправить/)).toHaveValue('Текст B')
     await reloadWithoutWarning(page)
     expect((await storedIssues(page))[0]).toMatchObject({ task: 'Текст B' })
+  })
+})
+
+test.describe('Переход во время сохранения задачи', () => {
+  test('уход дожидается идущей записи, а не запускает вторую: нет ложного конфликта и диалога', async ({ page }) => {
+    await withIssue(page)
+    await card(page).getByRole('button', { name: 'Изменить текст задачи' }).click()
+    await card(page).getByLabel(/Что исправить/).fill('Правка перед уходом')
+    // Запись задачи задерживается: другая транзакция держит таблицу ~1,5 с.
+    await page.evaluate(
+      () =>
+        new Promise<void>((started) => {
+          const open = indexedDB.open('yasno-na-dele')
+          open.onsuccess = () => {
+            const tx = open.result.transaction('issues', 'readwrite')
+            const store = tx.objectStore('issues')
+            const until = performance.now() + 1500
+            const spin = () => {
+              if (performance.now() < until) store.count().onsuccess = spin
+            }
+            spin()
+            tx.oncomplete = () => open.result.close()
+            started()
+          }
+        }),
+    )
+    await card(page).getByRole('button', { name: 'Сохранить текст' }).click()
+    // Пока запись ждёт, редактор уходит по ссылке в шапке.
+    await page.getByRole('banner').getByRole('link', { name: 'Инструкции' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Инструкции' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const issues = await storedIssues(page)
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ task: 'Правка перед уходом', revision: 2 })
   })
 })
 
@@ -313,7 +347,7 @@ test.describe('S3-02: повторяющиеся шаги черновика', (
     await b.page.goto('/')
     const before = await dump(b.page)
     await chooseFile(b.page, json)
-    await expect(b.page.getByRole('alert')).toContainText('В черновике из файла повторяются шаги')
+    await expect(b.page.getByRole('alert')).toContainText('В черновике из файла повторяются действия')
     await expect(b.page.getByRole('button', { name: 'Загрузить', exact: true })).toHaveCount(0)
     expect(await dump(b.page)).toEqual(before)
     await b.context.close()
@@ -358,8 +392,8 @@ test.describe('S3-02: повторяющиеся шаги черновика', (
     expect(after.drafts).toEqual(before.drafts)
 
     // Явное восстановление: тексты сохраняются, шагам выдаются свои идентификаторы, затем публикация.
-    await page.getByRole('button', { name: 'Разделить повторяющиеся шаги' }).click()
-    await expect(page.getByRole('textbox', { name: /^Шаг 5 из 5$/ })).toHaveValue('Шаг Б')
+    await page.getByRole('button', { name: 'Разделить повторяющиеся действия' }).click()
+    await expect(page.getByRole('textbox', { name: /^Действие 5 из 5$/ })).toHaveValue('Шаг Б')
     await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
     await publishButton(page).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Опубликовать версию 2' }).click()
@@ -371,7 +405,7 @@ test.describe('S3-02: повторяющиеся шаги черновика', (
     expect(published.versions).toContainEqual(before.versions![0])
     // Испытание по новой версии запускается.
     await page.getByRole('button', { name: 'Начать испытание версии 2' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Шаг 1 из 5' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Действие 1 из 5' })).toBeVisible()
   })
 })
 
@@ -578,7 +612,7 @@ test.describe('S3-04 и S3-05: контракт входящих данных', 
     const id = await createPublished(page, 'Открытка', STEPS)
     const v1 = (await dump(page)).versions![0] as { id: string; steps: Array<{ stepId: string; text: string }> }
     await page.getByRole('link', { name: 'Внести правки' }).click()
-    await page.getByRole('textbox', { name: /^Шаг 1 из/ }).fill('Положите чистый лист на стол.')
+    await page.getByRole('textbox', { name: /^Действие 1 из/ }).fill('Положите чистый лист на стол.')
     await expect(page.getByText(/Сохранено в/).filter({ visible: true })).toBeVisible()
     await publishButton(page).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Опубликовать версию 2' }).click()
@@ -718,7 +752,7 @@ test('S3-07: уведомления не перекрывают предпрос
 
     // Редактор: удаление шага даёт сообщение с «Вернуть».
     await page.goto(`/#/instructions/${id}/edit`)
-    await page.getByRole('button', { name: 'Удалить шаг 2' }).click()
+    await page.getByRole('button', { name: 'Удалить действие 2' }).click()
     const undo = page.locator('[data-toast]').getByRole('button', { name: 'Вернуть' })
     await expect(undo).toBeVisible()
     expect((await coveredByToasts(page)).hits, `редактор ${width}`).toEqual([])

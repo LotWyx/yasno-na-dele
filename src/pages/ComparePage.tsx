@@ -3,20 +3,23 @@ import { navigate, paths } from '../app/router'
 import { Page } from '../components/layout/Page'
 import { ButtonLink } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
-import { IconAlert } from '../components/ui/icons'
+import { IconAlert, IconPrinter } from '../components/ui/icons'
 import { cx } from '../components/ui/cx'
 import { COMPARE_CAVEAT, COMPARE_MIN_TESTED, compareVersions, type CompareRow, type StepChange, type StepStats } from '../domain/compare'
 import { OUTCOMES } from '../domain/trial'
 import { InstructionFrame } from '../features/instructions/InstructionFrame'
 import { useInstructionContext } from '../features/instructions/useInstructionContext'
+import { statsText, verdictText } from '../features/instructions/compareText'
 import { useLibrary } from '../stores/libraryStore'
+import { IMAGE_CHANGE_LABEL } from '../domain/media'
+import { StepImage } from '../features/media/StepImage'
 import { NotFoundPage } from './NotFoundPage'
 
 const changeLabel: Record<StepChange, string> = {
   unchanged: 'Без изменений',
   reworded: 'Формулировка изменена',
-  added: 'Новый шаг',
-  removed: 'Шаг удалён',
+  added: 'Новое действие',
+  removed: 'Действие удалено',
 }
 
 
@@ -73,7 +76,12 @@ export function ComparePage({ id, from, to }: { id: string; from?: number; to?: 
         section="compare"
         context={context}
         title="Сравнение версий"
-        lead="Как прошли одни и те же шаги в старой и новой версии. Все числа абсолютные: сколько раз шаг проверяли и сколько раз было затруднение."
+        lead="Как прошли одни и те же действия в старой и новой версии. Все числа абсолютные: сколько раз действие проверяли и сколько раз было затруднение."
+        actions={
+          <ButtonLink href={paths.report(id, fromVersion.number, toVersion.number)} icon={<IconPrinter size={18} />}>
+            Отчёт для печати
+          </ButtonLink>
+        }
       />
 
       <div className="grid gap-6">
@@ -111,7 +119,7 @@ export function ComparePage({ id, from, to }: { id: string; from?: number; to?: 
             Это наблюдения, а не доказательство
           </p>
           <p>
-            {COMPARE_CAVEAT} Направление («меньше», «больше») показывается, только если шаг проверен хотя бы в{' '}
+            {COMPARE_CAVEAT} Направление («меньше», «больше») показывается, только если действие проверено хотя бы в{' '}
             {COMPARE_MIN_TESTED} испытаниях каждой версии.
           </p>
         </aside>
@@ -124,7 +132,7 @@ export function ComparePage({ id, from, to }: { id: string; from?: number; to?: 
 
         <div className="grid gap-3">
           <h2 className="text-lg font-semibold">
-            Шаги версии {toVersion.number}
+            Действия версии {toVersion.number}
             <span className="ml-2 text-sm font-normal text-ink-muted">
               изменено: {changed} из {result.rows.length}
             </span>
@@ -134,11 +142,11 @@ export function ComparePage({ id, from, to }: { id: string; from?: number; to?: 
             aria-hidden="true"
             className="hidden border-b border-line bg-sunken/60 px-6 py-2 text-xs font-semibold text-ink-muted lg:grid lg:grid-cols-[2.75rem_minmax(0,1fr)_16rem] lg:gap-x-8"
           >
-            <span>Шаг</span>
+            <span>Действие</span>
             <span>Формулировка</span>
             <span>Затруднения</span>
           </div>
-          <ol className="divide-y divide-line" aria-label="Шаги по версиям">
+          <ol className="divide-y divide-line" aria-label="Действия по версиям">
             {result.rows.map((row) => (
               <CompareRowView key={row.stepId} row={row} fromNumber={fromVersion.number} toNumber={toVersion.number} />
             ))}
@@ -182,32 +190,9 @@ function VersionSelect({
   )
 }
 
-function statsText(stats: StepStats | null): string {
-  if (!stats) return 'Шага нет'
-  if (stats.tested === 0) return stats.notTested > 0 ? 'Не проверялся' : 'Нет отметок'
-  return `Затруднение в ${stats.difficulty} из ${stats.tested}`
-}
-
-function verdictText(row: CompareRow, fromNumber: number, toNumber: number): string {
-  switch (row.verdict.kind) {
-    case 'incomparable':
-      return row.change === 'added'
-        ? `Несопоставимо: шага не было в версии ${fromNumber}.`
-        : `Несопоставимо: шага нет в версии ${toNumber}.`
-    case 'insufficient':
-      return `Недостаточно данных: шаг проверен меньше чем в ${COMPARE_MIN_TESTED} испытаниях одной из версий.`
-    case 'fewer':
-      return `В этих испытаниях версии ${toNumber} затруднений на шаге меньше.`
-    case 'more':
-      return `В этих испытаниях версии ${toNumber} затруднений на шаге больше.`
-    case 'same':
-      return 'Доля затруднений в этих испытаниях одинаковая.'
-  }
-}
-
 function CompareRowView({ row, fromNumber, toNumber }: { row: CompareRow; fromNumber: number; toNumber: number }) {
   const number = row.toIndex !== null ? row.toIndex + 1 : row.fromIndex !== null ? row.fromIndex + 1 : null
-  const marked = row.change !== 'unchanged'
+  const marked = row.change !== 'unchanged' || row.imageChange !== null
   return (
     <li
       // Строка сравнения: номер на поле · текст (было/стало) · затруднения в обеих версиях — в одну линию на широком экране.
@@ -224,8 +209,13 @@ function CompareRowView({ row, fromNumber, toNumber }: { row: CompareRow; fromNu
         {number ?? '—'}
       </span>
       <div className="grid min-w-0 content-start gap-3">
-        <h3 className="sr-only">{row.change === 'removed' ? `Удалённый шаг ${number}` : `Шаг ${number}`}</h3>
-        <Badge tone={marked ? 'brand' : 'neutral'}>{changeLabel[row.change]}</Badge>
+        <h3 className="sr-only">{row.change === 'removed' ? `Удалённое действие ${number}` : `Действие ${number}`}</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {(row.change !== 'unchanged' || row.imageChange === null) && (
+            <Badge tone={row.change !== 'unchanged' ? 'brand' : 'neutral'}>{changeLabel[row.change]}</Badge>
+          )}
+          {row.imageChange && <Badge tone="brand">{IMAGE_CHANGE_LABEL[row.imageChange]}</Badge>}
+        </div>
         {row.change === 'reworded' ? (
           <div className="grid gap-3 md:grid-cols-2">
             <StepText label={`Было в версии ${fromNumber}`} text={row.fromText} tone="before" />
@@ -238,6 +228,7 @@ function CompareRowView({ row, fromNumber, toNumber }: { row: CompareRow; fromNu
         ) : (
           <p className="text-lg leading-snug wrap-anywhere">{row.toText}</p>
         )}
+        <ImageCompare row={row} number={number ?? 0} fromNumber={fromNumber} toNumber={toNumber} />
       </div>
       {/* Затруднения: на узком экране — сразу под текстом, на широком — отдельной колонкой справа. */}
       <div className="col-start-2 grid content-start gap-3 sm:grid-cols-2 sm:gap-6 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:grid-cols-1 lg:gap-4 lg:border-l lg:border-line lg:pt-0.5 lg:pl-6">
@@ -252,7 +243,45 @@ function CompareRowView({ row, fromNumber, toNumber }: { row: CompareRow; fromNu
   )
 }
 
-/** Текст шага в одной из версий. Прежний — зачёркнут на сером, новый — на кобальтовой подложке с линией слева. */
+/**
+ * Изображение шага в сравнении. Изменилось — «Было / Стало» рядом (или «без изображения»);
+ * не изменилось — одна миниатюра; у нового и удалённого шага — его изображение.
+ */
+function ImageCompare({ row, number, fromNumber, toNumber }: { row: CompareRow; number: number; fromNumber: number; toNumber: number }) {
+  if (!row.fromImage && !row.toImage) return null
+  if (!row.imageChange) {
+    const image = row.toImage ?? row.fromImage
+    return image ? <StepImage image={image} stepNumber={number} size="thumb" /> : null
+  }
+  const side = (label: string, image: CompareRow['fromImage'], tone: 'before' | 'after') => (
+    <div
+      className={cx(
+        'grid content-start gap-2 rounded-r-[var(--radius-md)] border-l-2 px-4 py-3',
+        tone === 'before' ? 'border-line-control bg-sunken' : 'border-brand bg-brand-tint',
+      )}
+    >
+      <p className={cx('text-xs font-semibold', tone === 'before' ? 'text-ink-muted' : 'text-brand-strong')}>{label}</p>
+      {image ? (
+        <>
+          <StepImage image={image} stepNumber={number} size="thumb" />
+          <p className="text-sm text-ink-soft wrap-anywhere">
+            <span className="font-semibold">Описание:</span> {image.alt}
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-ink-muted">Без изображения</p>
+      )}
+    </div>
+  )
+  return (
+    <div className="grid gap-3 md:grid-cols-2" data-image-compare={row.imageChange}>
+      {side(`Изображение в версии ${fromNumber}`, row.fromImage, 'before')}
+      {side(`Изображение в версии ${toNumber}`, row.toImage, 'after')}
+    </div>
+  )
+}
+
+/** Текст шага в одной из версий. Прежний — зачёркнут на сером, новый — на зелёной подложке с линией слева. */
 function StepText({ label, text, tone }: { label: string; text: string | null; tone: 'before' | 'after' }) {
   return (
     <div
@@ -311,7 +340,7 @@ function OutcomeBreakdown({ row, fromNumber, toNumber }: { row: CompareRow; from
         Все результаты
       </summary>
       <table className="mt-1 w-full text-left tabular-nums">
-        <caption className="sr-only">Результаты шага по версиям, число испытаний</caption>
+        <caption className="sr-only">Результаты действия по версиям, число испытаний</caption>
         <thead className="text-ink-muted">
           <tr>
             <th scope="col" className="py-1 pr-2 font-medium">
@@ -346,7 +375,7 @@ function OutcomeBreakdown({ row, fromNumber, toNumber }: { row: CompareRow; from
           </tr>
           <tr className="font-semibold">
             <th scope="row" className="py-1 pr-2">
-              Шаг проверен
+              Действие проверено
             </th>
             <td className="py-1 pr-2 text-right">{cell(row.from, (s) => s.tested)}</td>
             <td className="py-1 text-right">{cell(row.to, (s) => s.tested)}</td>
