@@ -11,36 +11,15 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { LAYOUT, SITE_LABEL } from './layout.mjs'
+import { C, FONTS } from './style.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const REPO = resolve(ROOT, '../..')
 const OUT = resolve(ROOT, '.work/titles')
 mkdirSync(OUT, { recursive: true })
 
-const font = (file) =>
-  readFileSync(resolve(REPO, 'node_modules/@fontsource-variable/golos-text/files', file)).toString('base64')
-const FONTS = `
-@font-face{font-family:Golos;font-weight:400 900;src:url(data:font/woff2;base64,${font('golos-text-cyrillic-wght-normal.woff2')}) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:Golos;font-weight:400 900;src:url(data:font/woff2;base64,${font('golos-text-latin-wght-normal.woff2')}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}`
 const LOGO = readFileSync(resolve(REPO, 'public/brand/logo-mark.svg'), 'utf8').replace(/<title>.*?<\/title>/, '')
 const BANANA = `data:image/jpeg;base64,${readFileSync(resolve(REPO, 'scripts/demo/banana-slices.jpg')).toString('base64')}`
-
-const C = {
-  canvas: '#f5f7f6',
-  paper: '#ffffff',
-  sunken: '#eef2ef',
-  ink: '#19272d',
-  inkSoft: '#26343a',
-  muted: '#65716c',
-  line: '#dde6dc',
-  brand: '#258500',
-  brandStrong: '#1c6d00',
-  tint: '#e9f8df',
-  tintStrong: '#d2efbf',
-  marker: '#fcd679',
-  markerSoft: '#fef5d9',
-  amberInk: '#6b4200',
-}
 
 const BASE_CSS = `${FONTS}
 *{box-sizing:border-box;margin:0}
@@ -268,17 +247,6 @@ await shot(
   's6-note',
   `<div class="abs" style="left:150px;top:690px;width:780px;font-size:26px;line-height:1.45;color:${C.muted}">
     Вымышленный пример. Несколько испытаний — это наблюдения, а не доказательство: новую версию снова проверяют на практике.</div>`,
-)
-
-/* ───── Обложка: значок воспроизведения ───── */
-
-await shot(
-  'poster-play',
-  `<div class="abs" style="left:150px;top:860px;display:inline-flex;align-items:center;gap:22px;background:${C.brand};color:#fff;
-    border-radius:999px;padding:18px 40px 18px 22px;box-shadow:0 24px 50px -22px rgb(37 133 0/.7)">
-    <span style="width:64px;height:64px;border-radius:50%;background:#fff;display:grid;place-items:center">
-      <svg width="26" height="30" viewBox="0 0 26 30"><path d="M3 2 L24 15 L3 28 Z" fill="${C.brand}"/></svg></span>
-    <span style="font-size:36px;font-weight:700">Смотреть трейлер</span></div>`,
 )
 
 await page.context().browser().close()

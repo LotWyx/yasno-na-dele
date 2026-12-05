@@ -6,6 +6,8 @@
  * (JPEG + время кадра) в media/trailer/.work/clips/<клип>/. Пользовательские данные не используются.
  *
  * Поверх страницы добавляется только указатель мыши/касания — чтобы было видно, куда нажимают.
+ * Нажатия, касания, набор текста и ключевые моменты записываются в frames.json (events) с тем же
+ * временем, что и кадры, — по ним build.mjs и audio.mjs расставляют звуки.
  *
  * Запуск из корня репозитория: node media/trailer/src/capture.mjs [клип ...]
  */
@@ -85,6 +87,7 @@ async function record(page, name, size, scenario) {
     writeFileSync(resolve(dir, file), Buffer.from(data, 'base64'))
     pending.push(cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {}))
   })
+  events = []
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 93, maxWidth: size.width, maxHeight: size.height, everyNthFrame: 1 })
   await page.waitForTimeout(400)
   await scenario()
@@ -92,9 +95,14 @@ async function record(page, name, size, scenario) {
   const end = Date.now() / 1000
   await cdp.send('Page.stopScreencast')
   await Promise.all(pending)
-  writeFileSync(resolve(dir, 'frames.json'), JSON.stringify({ size, end, frames }, null, 1))
-  console.log(`${name}: ${frames.length} кадров, ${(end - frames[0].t).toFixed(1)} с`)
+  writeFileSync(resolve(dir, 'frames.json'), JSON.stringify({ size, end, frames, events }, null, 1))
+  console.log(`${name}: ${frames.length} кадров, ${events.length} событий, ${(end - frames[0].t).toFixed(1)} с`)
+  events = null
 }
+
+/** События текущей записи: { type, t } — t в секундах того же отсчёта, что и время кадров. */
+let events = null
+const mark = (type) => events?.push({ type, t: Date.now() / 1000 })
 
 /* ───── Помощники «как человек»: плавное движение указателя, пауза, нажатие ───── */
 
@@ -113,13 +121,26 @@ async function pointTo(page, locator, steps = 24, { beside = false } = {}) {
 async function click(page, locator) {
   await pointTo(page, locator)
   await pause(page, 220)
+  mark('click')
   await locator.click()
 }
 
 async function tap(page, locator) {
   await locator.scrollIntoViewIfNeeded()
   await pause(page, 250)
+  mark('tap')
   await locator.tap()
+}
+
+/** Набор текста по одному символу, как pressSequentially, но с отметкой каждого нажатия. */
+async function typeText(page, locator, text, delay) {
+  await locator.focus()
+  for (const ch of text) {
+    if (ch !== ' ') mark('key')
+    else mark('space')
+    await page.keyboard.type(ch)
+    await pause(page, delay)
+  }
 }
 
 /** Плавная прокрутка страницы на dy CSS px за ms миллисекунд. */
@@ -189,10 +210,11 @@ const CLIPS = {
       const title = page.getByLabel('Название')
       await title.waitFor()
       await pause(page, 500)
-      await title.pressSequentially('Банановый смузи', { delay: 60 })
+      await typeText(page, title, 'Банановый смузи', 60)
       await pause(page, 300)
       await click(page, page.getByRole('button', { name: 'Вставить списком' }))
       const list = page.getByLabel('Вставьте список действий')
+      mark('paste')
       await list.fill(
         [
           'Очистите банан от кожуры.',
@@ -204,6 +226,7 @@ const CLIPS = {
       )
       await pause(page, 900)
       await click(page, page.getByRole('button', { name: /^Добавить \d+ действи/ }))
+      mark('steps')
       await pause(page, 700)
       const add = page.getByRole('button', { name: 'Добавить изображение к действию 2' })
       await scrollToText(page, add, 300, 1100)
@@ -211,12 +234,14 @@ const CLIPS = {
       await pointTo(page, add)
       await pause(page, 250)
       const chooser = page.waitForEvent('filechooser')
+      mark('click')
       await add.click()
       await (await chooser).setFiles(BANANA)
       const alt = page.getByRole('textbox', { name: /Описание изображения/ })
       await alt.waitFor()
+      mark('image')
       await pause(page, 700)
-      await alt.pressSequentially('Кружочки банана на доске; рядом показана толщина — около 1 см.', { delay: 28 })
+      await typeText(page, alt, 'Кружочки банана на доске; рядом показана толщина — около 1 см.', 28)
       await pause(page, 900)
       const publish = page.getByRole('button', { name: 'Опубликовать версию 1' }).filter({ visible: true }).first()
       await click(page, publish)
@@ -225,6 +250,7 @@ const CLIPS = {
       await pause(page, 1500)
       await click(page, dialog.getByRole('button', { name: 'Опубликовать версию 1' }))
       await page.getByRole('heading', { level: 1, name: 'Банановый смузи' }).waitFor()
+      mark('success')
       await pause(page, 1600)
     })
     await context.close()
@@ -250,6 +276,7 @@ const CLIPS = {
       }
       await page.getByRole('heading', { level: 1, name: 'Действие 3 из 5' }).waitFor()
       await pause(page, 1800)
+      mark('hint')
       await tap(page, outcome('С подсказкой'))
       await pause(page, 900)
       await tap(page, page.locator('label', { has: page.getByRole('checkbox', { name: 'Неясное количество' }) }))
@@ -257,7 +284,7 @@ const CLIPS = {
       await tap(page, page.getByRole('button', { name: 'Добавить заметку' }))
       const note = page.getByRole('textbox', { name: /Заметка/ })
       await note.waitFor()
-      await note.pressSequentially('Спросил, какого размера кусочки', { delay: 45 })
+      await typeText(page, note, 'Спросил, какого размера кусочки', 45)
       await pause(page, 1600)
     })
     await context.close()
@@ -277,6 +304,7 @@ const CLIPS = {
       await scrollToText(page, card, 150, 2600)
       await pause(page, 900)
       await pointTo(page, card, 30, { beside: true })
+      mark('focus')
       await pause(page, 2600)
     })
     await context.close()
@@ -296,6 +324,7 @@ const CLIPS = {
       await scrollToText(page, changed, 260, 2600)
       await pause(page, 700)
       await pointTo(page, changed, 30, { beside: true })
+      mark('focus')
       await pause(page, 2400)
     })
     await context.close()
@@ -311,6 +340,7 @@ const CLIPS = {
     await pause(page, 600)
     await record(page, 'data', { width: 1920, height: 1080 }, async () => {
       await pause(page, 2200)
+      mark('nav')
       await page.goto(`${BASE}#/data`)
       await page.getByRole('heading', { level: 1, name: 'Данные и резервные копии' }).waitFor()
       await pause(page, 1200)

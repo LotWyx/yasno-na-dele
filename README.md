@@ -40,12 +40,12 @@
 ## Трейлер
 
 <p align="center">
-  <a href="https://lotwyx.github.io/yasno-na-dele/media/yasno-na-dele-trailer.mp4"><img src="media/readme/trailer-poster.webp" alt="Обложка трейлера: «Было: Разделите банан на небольшие кусочки» и «Стало: Нарежьте банан кружочками толщиной примерно 1 сантиметр» с изображением действия; кнопка «Смотреть трейлер»" width="760"></a>
+  <a href="https://lotwyx.github.io/yasno-na-dele/media/yasno-na-dele-trailer.mp4"><img src="media/readme/trailer-poster.webp" alt="Обложка трейлера «Ясно на деле» (1:26, со звуком): кнопка воспроизведения поверх сравнения версий — «Было: Разделите банан на небольшие кусочки», «Стало: Нарежьте банан кружочками толщиной примерно 1 сантиметр» с изображением; рядом телефон с испытанием, где отмечено «С подсказкой»" width="760"></a>
 </p>
 
-<p align="center">1 минута 26 секунд · 1920×1080 · без звука, всё понятно по надписям · <a href="media/trailer/storyboard.md">раскадровка</a></p>
+<p align="center">1 минута 26 секунд · 1920×1080 · со звуком, но всё понятно и по надписям · <a href="media/trailer/storyboard.md">раскадровка</a></p>
 
-Весь интерфейс в ролике — запись опубликованного приложения на вымышленных данных. Файл лежит и в репозитории: [`media/trailer/yasno-na-dele-trailer.mp4`](media/trailer/yasno-na-dele-trailer.mp4).
+Весь интерфейс в ролике — запись опубликованного приложения на вымышленных данных. Музыка и звуки нажатий — оригинальные: их синтезирует скрипт [`audio.mjs`](media/trailer/src/audio.mjs), чужих треков и сэмплов нет. Файл лежит и в репозитории: [`media/trailer/yasno-na-dele-trailer.mp4`](media/trailer/yasno-na-dele-trailer.mp4).
 
 ## Зачем это нужно
 

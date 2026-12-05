@@ -2,14 +2,17 @@
  * Монтаж трейлера из записей реального интерфейса (capture.mjs) и титров (titles.mjs).
  *
  * Каждая сцена собирается FFmpeg в промежуточный файл 1920×1080, 30 к/с; затем сцены склеиваются
- * переходами xfade. Результат: media/trailer/yasno-na-dele-trailer.mp4 (H.264, yuv420p, без звука)
- * и обложка media/trailer/trailer-poster.png.
+ * переходами xfade в .work/video.mp4. По времени сцен, появлению титров и событиям записи (нажатия,
+ * набор текста, публикация) собирается .work/timeline.json; audio.mjs синтезирует по нему музыку и звуки
+ * и сводит их с видео. Результат: media/trailer/yasno-na-dele-trailer.mp4 (H.264 + AAC).
+ * Обложку рисует poster.mjs.
  *
  * Запуск из корня репозитория: node media/trailer/src/build.mjs
  */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { muxAudio, renderAudio } from './audio.mjs'
 import { LAYOUT } from './layout.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -43,12 +46,46 @@ function clipList(name) {
   return { list, length: end - frames[0].t }
 }
 
+/**
+ * События записи → секунды ролика: та же арифметика, что в clipScene (trim from, затем ускорение speed).
+ * «hint» (выбор «С подсказкой») переносится на ближайшее следующее касание; слишком частые нажатия клавиш
+ * прореживаются, чтобы быстрый набор не превращался в треск.
+ */
+function clipCues({ clip, from, speed }, sceneStart, duration) {
+  const { frames, events = [] } = JSON.parse(readFileSync(resolve(WORK, 'clips', clip, 'frames.json'), 'utf8'))
+  const t0 = frames[0].t
+  const out = []
+  let hint = false
+  let lastKey = -1
+  for (const e of events) {
+    if (e.type === 'hint') {
+      hint = true
+      continue
+    }
+    const local = (e.t - t0 - from) / speed
+    if (local < 0 || local > duration) continue
+    let type = e.type
+    if (type === 'tap' && hint) {
+      type = 'hint'
+      hint = false
+    }
+    const t = sceneStart + local
+    if (type === 'key' || type === 'space') {
+      if (t - lastKey < 0.045) continue
+      lastKey = t
+    }
+    out.push({ type, t: Number(t.toFixed(4)) })
+  }
+  return out
+}
+
 /** Слои-наложения с появлением: [{ file, at }]. Возвращает входы и цепочку фильтров поверх [base]. */
 function layered(layers, firstInput, duration) {
   const inputs = []
   const chain = []
   let last = 'base'
   layers.forEach((layer, i) => {
+    if (layer.cue) layered.cues?.push(layer)
     inputs.push(...still(layer.file, duration))
     const idx = firstInput + i
     chain.push(`[${idx}:v]format=rgba,fade=t=in:st=${layer.at}:d=${layer.fade ?? 0.7}:alpha=1[l${i}]`)
@@ -75,6 +112,7 @@ function stillScene(out, duration, base, layers) {
 
 /** Сцена с записью интерфейса в окне браузера или в телефоне. */
 function clipScene(out, duration, { clip, kind, from = 0, speed = 1, layers }) {
+  clipScene.last = { clip, from, speed }
   const { list } = clipList(clip)
   const box =
     kind === 'phone'
@@ -116,9 +154,9 @@ const scenes = [
     duration: 8,
     build: (out, d) =>
       stillScene(out, d, T('canvas'), [
-        { file: T('s1-title'), at: 0.3 },
-        { file: T('s1-sentence'), at: 2.4 },
-        { file: T('s1-highlight'), at: 4.6, fade: 0.5 },
+        { file: T('s1-title'), at: 0.3, cue: 'title' },
+        { file: T('s1-sentence'), at: 2.4, cue: 'card' },
+        { file: T('s1-highlight'), at: 4.6, fade: 0.5, cue: 'marker' },
       ]),
   },
   {
@@ -126,8 +164,8 @@ const scenes = [
     duration: 4.6,
     build: (out, d) =>
       stillScene(out, d, T('canvas'), [
-        { file: T('s2-logo'), at: 0.4 },
-        { file: T('s2-slogan'), at: 1.5 },
+        { file: T('s2-logo'), at: 0.4, cue: 'logo' },
+        { file: T('s2-slogan'), at: 1.5, cue: 'soft' },
       ]),
   },
   {
@@ -162,10 +200,10 @@ const scenes = [
     build: (out, d) =>
       stillScene(out, d, T('canvas'), [
         { file: T('s6-title'), at: 0.2 },
-        { file: T('s6-before'), at: 0.7 },
-        { file: T('s6-after'), at: 2.6 },
-        { file: T('s6-image'), at: 4.4 },
-        { file: T('s6-note'), at: 6.0 },
+        { file: T('s6-before'), at: 0.7, cue: 'card' },
+        { file: T('s6-after'), at: 2.6, cue: 'after' },
+        { file: T('s6-image'), at: 4.4, cue: 'image' },
+        { file: T('s6-note'), at: 6.0, cue: 'soft' },
       ]),
   },
   {
@@ -178,16 +216,25 @@ const scenes = [
     duration: 9,
     build: (out, d) =>
       stillScene(out, d, T('canvas'), [
-        { file: T('s8-logo'), at: 0.4 },
-        { file: T('s8-text'), at: 1.4 },
+        { file: T('s8-logo'), at: 0.4, cue: 'final' },
+        { file: T('s8-text'), at: 1.4, cue: 'soft' },
       ]),
   },
 ]
 
+const cues = []
+let start = 0
 for (const scene of scenes) {
   scene.file = resolve(SCENES, `${scene.name}.mp4`)
+  scene.start = start
+  layered.cues = []
+  clipScene.last = null
   scene.build(scene.file, scene.duration)
+  if (start > 0) cues.push({ type: 'transition', t: start })
+  for (const c of layered.cues) cues.push({ type: c.cue, t: start + c.at })
+  if (clipScene.last) cues.push(...clipCues(clipScene.last, start, scene.duration))
   console.log('сцена', scene.name, scene.duration, 'с')
+  start += scene.duration - XFADE
 }
 
 /* ───── Склейка переходами ───── */
@@ -205,7 +252,10 @@ for (let i = 1; i < scenes.length; i++) {
 }
 chain.push(`[${last}]fade=t=in:st=0:d=0.4,fade=t=out:st=${(acc - 0.6).toFixed(3)}:d=0.6,scale=out_range=tv:out_color_matrix=bt709,format=yuv420p[out]`)
 
-const output = resolve(ROOT, 'yasno-na-dele-trailer.mp4')
+const timeline = { duration: Number(acc.toFixed(3)), xfade: XFADE, scenes: scenes.map(({ name, start, duration }) => ({ name, start: Number(start.toFixed(3)), duration })), cues }
+writeFileSync(resolve(WORK, 'timeline.json'), JSON.stringify(timeline, null, 1))
+
+const video = resolve(WORK, 'video.mp4')
 ffmpeg([
   ...inputs,
   '-filter_complex',
@@ -238,26 +288,9 @@ ffmpeg([
   '+faststart',
   '-metadata',
   'title=Ясно на деле — трейлер',
-  output,
+  video,
 ])
-console.log('трейлер:', output, `${acc.toFixed(1)} с`)
 
-/* ───── Обложка: кадр «было → стало» со значком воспроизведения ───── */
-
-const before = scenes.slice(0, scenes.findIndex((s) => s.name === '08-before-after'))
-const at = before.reduce((sum, s) => sum + s.duration - XFADE, 0) + 8.5
-const poster = resolve(ROOT, 'trailer-poster.png')
-ffmpeg([
-  '-ss',
-  at.toFixed(2),
-  '-i',
-  output,
-  '-i',
-  T('poster-play'),
-  '-filter_complex',
-  '[0:v][1:v]overlay=0:0',
-  '-frames:v',
-  '1',
-  poster,
-])
-console.log('обложка:', poster)
+const output = resolve(ROOT, 'yasno-na-dele-trailer.mp4')
+muxAudio(video, renderAudio(timeline), output)
+console.log('трейлер:', output, `${acc.toFixed(1)} с`, `${cues.length} звуковых событий`)
