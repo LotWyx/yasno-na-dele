@@ -33,6 +33,12 @@ jobs:
         run: npm test
       - name: Сборка (TypeScript + Vite)
         run: npm run build
+      # Трейлер копируется после сборки: sw.js уже создан, поэтому видео не попадает
+      # в предзагрузку PWA и не скачивается при первом открытии приложения.
+      - name: Трейлер на сайте
+        run: |
+          mkdir -p dist/media
+          cp media/trailer/yasno-na-dele-trailer.mp4 media/trailer/trailer-poster.png dist/media/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
